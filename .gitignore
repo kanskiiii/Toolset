@@ -1,0 +1,8 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+# Readings and settings of whoever runs the app
+data
+.npmrc
+.env*

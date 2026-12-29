@@ -1,0 +1,305 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useRef, useState } from "react";
+
+export type Source = "measured" | "estimated" | "unavailable";
+export interface Reading { value: number | null; source: Source; reason: string | null }
+export interface Energy { wh: number; secs: number; source: Source }
+export interface Point {
+  t: number;
+  total_w: number | null; cpu_w: number | null; gpu_w: number | null;
+  cpu_pct: number | null; gpu_pct: number | null; ram_pct: number | null;
+  gpu_temp: number | null; read_bps: number | null; write_bps: number | null;
+  down_bps: number | null; up_bps: number | null; cpu_temp: number | null;
+}
+export interface Bytes { down: number; up: number }
+export interface Connection {
+  pid: number; protocol: "TCP" | "UDP"; kind: LinkKind; local_port: number; remote: string; remote_port: number;
+  state: string; started: number | null; bytes: Bytes | null;
+}
+export interface AppRow {
+  name: string; path: string | null; down_bps: number | null; up_bps: number | null; total: Bytes | null; connections: Connection[];
+}
+export type LinkKind = "out" | "in" | "udp";
+export interface Place {
+  code: string | null; number: string | null; country: string | null; region: string | null; city: string | null;
+  lat: number | null; lon: number | null; asn: number | null; org: string | null; spread_out: boolean;
+}
+export interface Link {
+  name: string; path: string | null; ip: string; kind: LinkKind; host: string | null; bytes: Bytes; count: number; first: number; last: number;
+  ports: number[]; states: string[]; place: Place | null; listed: { range: string; record: string } | null;
+}
+export interface Places {
+  links: Link[]; left_out: number; local: number; region: Place | null; data: { made: number | null; old: boolean }; problem: string | null;
+}
+export type Severity = "info" | "low" | "medium" | "high" | "critical";
+export interface Alert {
+  key: string; severity: Severity; title: string; why: string; subject: string; evidence: string[]; next: string;
+  path: string | null; ip: string | null; first: number; last: number; dismissed: boolean;
+}
+export interface Signature { state: "signed" | "unsigned" | "changed" | "untrusted" | "unknown"; publisher: string | null }
+export interface Proc {
+  pid: number; parent: number | null; name: string; path: string | null; cpu: number; memory: number; started: number; signature: Signature; ports: number[];
+}
+export interface Security {
+  alerts: Alert[]; procs: Proc[];
+  events: { t: number; started: boolean; pid: number; name: string; path: string | null; parent: string | null }[];
+  startup: { name: string; place: string; command: string; path: string | null; on: boolean; windows: boolean; signature: Signature }[];
+  protection: { antivirus: boolean | null; antivirus_names: string[]; firewall: boolean | null; uac: boolean | null };
+  checked: number | null; threats: { made: number | null; ranges: number }; problem: string | null;
+}
+export interface Rule {
+  id: string; name: string; app: string | null; incoming: boolean; blocks: boolean; on: boolean; protocol: string; ports: string; addresses: string; profiles: string; ours: boolean;
+}
+export interface Firewall {
+  profiles: { name: string; on: boolean; active: boolean; blocks_incoming: boolean; blocks_outgoing: boolean }[]; rules: Rule[];
+  blocked: { time: string; protocol: string; from: string; to: string; port: string; incoming: boolean }[] | null;
+}
+export type LayerId = "aircraft" | "ships" | "quakes" | "events" | "weather" | "rain";
+/** One thing on the OpenWorld map. Which of the optional facts exist depends on the layer. */
+export interface Item {
+  id: string | number; name: string | null; lon: number; lat: number; t: number | null;
+  country?: string; height?: number | null; ground?: boolean; speed?: number | null; track?: number | null; climb?: number | null;
+  to?: string | null; type?: number | null;
+  size?: number | null; depth?: number | null; tsunami?: boolean; kind?: string; kind_name?: string; unit?: string | null; source?: string | null;
+  number?: string | null; temp?: number; wind?: number | null; sky?: number | null; day?: boolean;
+}
+export interface Layer<T> { at: number; items: T; problem: string | null }
+export interface CountryFacts {
+  code: string; figures?: { id: string; value: number; year: string }[] | null; networks?: number | null; blocks?: number | null; blocks6?: number | null;
+  exchanges?: { name: string; city: string; net_count: number }[] | null; problems: string[];
+}
+export interface Lookup {
+  asn: number | null; holder: string | null; announced: boolean;
+  ip?: string; place?: Place | null; block?: string; blocks?: number; some?: string[]; given?: string;
+}
+export interface Device {
+  mac: string; ips: string[]; name: string | null; first_seen: number; last_seen: number; here: boolean; new: boolean;
+  maker: string | null; private_mac: boolean; router: boolean;
+}
+export interface DeviceView {
+  networks: { adapter: string; mac: string | null; addresses: string[] | null; gateways: string[] | null; dns: string[] | null }[];
+  devices: Device[]; last_scan: number | null;
+}
+export interface History {
+  bucket_ms: number;
+  points: Point[];
+  stats: { min_w: number | null; avg_w: number | null; max_w: number | null; secs: number; measured: boolean };
+}
+export interface Snapshot {
+  t: number;
+  uptime: number | null;
+  cpu: { usage: number; cores: number[]; mhz: number | null; temp: number | null };
+  gpu: {
+    name: string; usage: number | null; vram_used: number | null; vram_total: number | null; temp: number | null;
+    core_mhz: number | null; memory_mhz: number | null; fan_pct: number | null; limit_w: number | null;
+  } | null;
+  memory: { total: number; used: number; available: number };
+  volumes: { mount: string; label: string; total: number; free: number; read_bps: number; write_bps: number }[];
+  drive_health: { number: number; temp: number; wear_pct: number }[];
+  apps: { name: string; count: number; memory: number }[];
+  power: {
+    total: Reading; cpu_package: Reading; cpu_cores: Reading; gpu_board: Reading;
+    allowance_w: number | null; loss_w: number | null;
+    extras: { label: string; reading: Reading }[];
+    plug: { Ok: number } | { Err: string } | null;
+  };
+  session: { energy: Energy; min_w: number | null; max_w: number | null };
+  traffic: { down_bps: number | null; up_bps: number | null; session: Bytes };
+  alerts: number;
+  storage_error: string | null;
+}
+export interface Inventory {
+  computer: string | null; windows: string | null; cpu: string | null; cores: number | null; threads: number | null;
+  board: string | null; bios: string | null; memory: string[]; battery_pct: number | null;
+  drives: { number: number; model: string; size: number; kind: string; health: string | null; letters: string[] }[];
+  adapters: { name: string; mac: string | null; addresses: string[] }[];
+}
+export interface Check { name: string; state: "good" | "look" | "bad" | "unknown"; title: string; detail: string; tool: string | null }
+export interface Problem { source: string; id: number; count: number; first: number; last: number; message: string; about: string | null; meaning: string | null }
+export interface Diagnosis {
+  at: number; windows: { name: string | null; version: string | null; build: string | null; installed: number | null }; checks: Check[]; errors: Problem[] | null;
+  apps: { name: string; version: string | null; publisher: string | null; date: string | null; size: number | null }[];
+  services: { name: string; id: string; running: boolean; start: string; path: string | null; failed: boolean }[];
+  drivers: { name: string; maker: string | null; version: string | null; date: string | null; signed: boolean | null }[];
+  updates: { id: string; kind: string; date: string | null }[]; ports: { port: number; pid: number; program: string | null }[];
+  routes: { to: string; via: string | null; adapter: string; metric: number }[]; variables: [string, string][]; broken: string[];
+}
+export interface ReportTable { title: string | null; columns: string[]; units: string[]; rows: { text: string; value?: number }[][] }
+export interface Section { id: string; title: string; note: string | null; tables: ReportTable[]; history: History | null }
+export interface Report { computer: string | null; made: number; from: string; to: string; sections: Section[] }
+export type ThemeId = "dark" | "midnight" | "ember" | "reef" | "neon" | "mono" | "light" | "sakura" | "own" | "own-light";
+/** The user's three light colours, as #rrggbb. */
+export type Glows = [string, string, string];
+export type Effect = "off" | "steady" | "breathing" | "flashing" | "double_flash" | "heartbeat" | "cycle" | "random" | "spin" | "rainbow" | "flow" | "waves" | "comet" | "chase" | "wipe" | "twinkle" | "fire" | "temperature" | "load";
+/** `more` are the colours after the first. `length` is after how many lights a pattern starts again. */
+export interface Light { effect: Effect; color: string; more: string[]; brightness: number; speed: number; length: number; reverse: boolean }
+/** `own` goes by the id of the device. One that isn't there follows `light`. */
+export interface Lights { on: boolean; together: boolean; light: Light; own: Record<string, Light> }
+/** `file` is null for a folder and for the small files together. `care` says who it belongs to. */
+export interface Block { dir: number; file: number | null; name: string; /** What it takes on the drive, and how long it is. */ size: number; length: number; files: number; folders: number; kind: number; what: "folder" | "file" | "small"; care: "none" | "windows" | "programs"; inside: Block[]; place: string | null }
+export interface Space { drive: string; used: number; root: Block; path: [number, string][]; kinds: number[]; scanned: number; files: number; folders: number; closed: number; /** Bytes of files that have a second name. */ twice: number; secs: number; done: boolean; stopped: boolean; now: string }
+export interface Ending { ending: string; about: string; size: number; files: number }
+export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; problem: string | null }
+export interface Settings {
+  theme: ThemeId; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
+  start_core_temp: boolean; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
+  warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number;
+}
+export type EnergyPeriods = Record<"today" | "week" | "month", Energy>;
+
+let diagnosis: Diagnosis | null = null;
+/** The latest health check since the app was opened, if there was one. */
+export const lastDiagnosis = () => diagnosis;
+
+export const api = {
+  diagnose: () => invoke<Diagnosis>("get_diagnosis").then((d) => (diagnosis = d)),
+  openTool: (name: string) => invoke<void>("open_tool", { name }),
+  makeReport: (sections: string[], days: Days) => invoke<Report>("make_report", { sections, ...days }),
+  saveReport: (format: string) => invoke<string>("save_report", { format }),
+  showReport: () => invoke<void>("show_report"),
+  history: (rangeMs: number, end?: number) => invoke<History>("get_history", { rangeMs, end }),
+  energy: () => invoke<EnergyPeriods>("get_energy"),
+  settings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
+  autostart: () => invoke<boolean>("get_autostart"),
+  setAutostart: (on: boolean) => invoke<void>("set_autostart", { on }),
+  startSpace: (drive: string) => invoke<void>("start_space", { drive }),
+  stopSpace: () => invoke<void>("stop_space"),
+  space: (id: number, parts: number) => invoke<Space | null>("get_space", { id, parts }),
+  spaceList: (id: number, biggest: boolean) => invoke<Block[] | null>("list_space", { id, biggest }),
+  spaceEndings: (id: number) => invoke<Ending[] | null>("get_space_endings", { id }),
+  spacePath: (dir: number, file: number | null) => invoke<string>("get_space_path", { dir, file }),
+  showSpace: (dir: number, file: number | null) => invoke<void>("show_space", { dir, file }),
+  findLights: () => invoke<void>("find_lights"),
+  lights: () => invoke<LightStatus>("get_lights"),
+  drawLight: (light: Light, lights: number, from: number, frames: number) => invoke<ArrayBuffer>("draw_light", { light, lights, from, frames }),
+  deleteHistory: () => invoke<void>("delete_history"),
+  traffic: () => invoke<{ apps: AppRow[]; problem: string | null }>("get_traffic"),
+  trafficDays: (days: Days) => invoke<{ total: Bytes; apps: { name: string; path: string | null; bytes: Bytes }[] }>("get_traffic_days", { ...days }),
+  exportTraffic: (days: Days) => invoke<string>("export_traffic", { ...days }),
+  devices: (scan: boolean) => invoke<DeviceView>("get_devices", { scan }),
+  places: (period: Days | null) => invoke<Places>("get_places", { period }),
+  download: (what: "places" | "threats") => invoke<void>("download_data", { what }),
+  layer: <T>(name: LayerId) => invoke<Layer<T>>("get_layer", { name }),
+  country: (number: string, ask: boolean) => invoke<Layer<CountryFacts>>("get_country", { number, ask }),
+  lookUp: (text: string) => invoke<Lookup>("look_up", { text }),
+  satellite: (kind: "day" | "lights" | "earth", day: string, west: number, north: number, width: number) => invoke<ArrayBuffer>("get_satellite", { kind, day, west, north, width }),
+  rainTile: (path: string, z: number, x: number, y: number) => invoke<ArrayBuffer>("get_rain", { path, z, x, y }),
+  security: () => invoke<Security>("get_security"),
+  dismiss: (key: string, dismissed: boolean) => invoke<void>("dismiss_alert", { key, dismissed }),
+  firewall: () => invoke<Firewall>("get_firewall"),
+  switchRule: (id: string, on: boolean) => invoke<void>("switch_rule", { id, on }),
+  block: (what: { path: string } | { ip: string }) => invoke<void>("block", what),
+  deleteRule: (name: string) => invoke<void>("delete_rule", { name }),
+  testPlug: (address: string) => invoke<number>("test_plug", { address }),
+};
+
+export function useSnapshot() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [inventory, setInventory] = useState<Inventory | null>(null);
+  const [fatal, setFatal] = useState<string | null>(null);
+  useEffect(() => {
+    invoke<Snapshot | null>("get_snapshot").then((s) => s && setSnapshot(s));
+    const stop = [
+      // Recording carries on in the background; only the drawing stops while minimised.
+      listen<Snapshot>("snapshot", (e) => document.hidden || setSnapshot(e.payload)),
+      listen<string>("fatal", (e) => setFatal(e.payload)),
+    ];
+    return () => stop.forEach((p) => p.then((off) => off()));
+  }, []);
+  // The first snapshot is only sent once the hardware list has been read.
+  const ready = snapshot !== null;
+  useEffect(() => {
+    if (ready) invoke<Inventory | null>("get_inventory").then(setInventory);
+  }, [ready]);
+  return { snapshot, inventory, fatal };
+}
+
+/** Re-runs `load` when `key` changes and every `everyMs`, keeping the last answer on screen meanwhile. */
+export function usePolled<T>(load: () => Promise<T>, key: string | number, everyMs: number) {
+  const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
+  const latest = useRef(load);
+  latest.current = load;
+  useEffect(() => {
+    let live = true;
+    const run = () =>
+      document.hidden || latest.current().then(
+        (data) => live && setState({ data, error: null }),
+        (e) => live && setState((s) => ({ ...s, error: String(e) })),
+      );
+    run();
+    const id = setInterval(run, everyMs);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [key, everyMs]);
+  return state;
+}
+
+export const MIN = 60_000;
+export const RANGES = [
+  { label: "5 min", ms: 5 * MIN },
+  { label: "1 hour", ms: 60 * MIN },
+  { label: "24 hours", ms: 1440 * MIN },
+  { label: "7 days", ms: 7 * 1440 * MIN },
+  { label: "30 days", ms: 30 * 1440 * MIN },
+];
+export const useHistory = (rangeMs: number, end?: number) =>
+  usePolled(() => api.history(rangeMs, end), `${rangeMs} ${end}`, rangeMs <= 5 * MIN ? 2000 : 10_000);
+
+/** First and last day, as 2026-12-29 in local time. */
+export interface Days { from: string; to: string }
+export const today = () => new Date().toLocaleDateString("sv");
+export const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toLocaleDateString("sv");
+};
+
+export const watts = (v: number | null | undefined) => (v == null ? "–" : `${v < 100 ? v.toFixed(1) : Math.round(v)} W`);
+export const percent = (v: number | null | undefined) => (v == null ? "–" : `${Math.round(v)}%`);
+export const degrees = (v: number | null | undefined) => (v == null ? "–" : `${Math.round(v)} °C`);
+export const energy = (wh: number) => (wh < 1000 ? `${wh.toFixed(wh < 10 ? 2 : 1)} Wh` : `${(wh / 1000).toFixed(2)} kWh`);
+export function bytes(v: number | null | undefined) {
+  if (v == null) return "–";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (v >= 1024 && i < 4) (v /= 1024), i++;
+  return `${i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}
+export const speed = (v: number | null | undefined) => (v == null ? "–" : `${bytes(v)}/s`);
+export const when = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export function duration(secs: number) {
+  const d = Math.floor(secs / 86400), h = Math.floor(secs / 3600) % 24, m = Math.floor(secs / 60) % 60;
+  return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min` : `${Math.round(secs)} s`;
+}
+export function money(wh: number, s: Settings) {
+  if (s.price_per_kwh == null) return null;
+  const cost = (wh / 1000) * s.price_per_kwh;
+  // Below a grosz or cent, two decimals would read as free.
+  return new Intl.NumberFormat(undefined, { style: "currency", currency: s.currency, maximumFractionDigits: cost < 0.01 ? 4 : 2 }).format(cost);
+}
+
+/** Warnings that have held for ten seconds, so a short spike does not raise one. */
+export function useWarnings(s: Snapshot | null, cfg: Settings | null) {
+  const since = useRef(new Map<string, number>());
+  if (!s || !cfg) return [];
+  const checks: [string, boolean][] = [
+    [`CPU load is at or above ${cfg.warn_cpu_pct}%`, s.cpu.usage >= cfg.warn_cpu_pct],
+    [`Memory use is at or above ${cfg.warn_ram_pct}%`, (s.memory.used / s.memory.total) * 100 >= cfg.warn_ram_pct],
+    [`CPU temperature is at or above ${cfg.warn_cpu_temp} °C`, (s.cpu.temp ?? 0) >= cfg.warn_cpu_temp],
+    [`GPU temperature is at or above ${cfg.warn_gpu_temp} °C`, (s.gpu?.temp ?? 0) >= cfg.warn_gpu_temp],
+    [`Power draw is at or above ${cfg.warn_total_watts} W`, (s.power.total.value ?? 0) >= cfg.warn_total_watts],
+    ...s.volumes.map((v): [string, boolean] => [
+      `Drive ${v.mount} is at least ${cfg.warn_disk_pct}% full`,
+      v.total > 0 && ((v.total - v.free) / v.total) * 100 >= cfg.warn_disk_pct,
+    ]),
+  ];
+  return checks.filter(([text, over]) => {
+    if (!over) return since.current.delete(text), false;
+    if (!since.current.has(text)) since.current.set(text, s.t);
+    return s.t - since.current.get(text)! >= 10_000;
+  }).map(([text]) => text);
+}

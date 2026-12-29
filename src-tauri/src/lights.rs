@@ -1,0 +1,479 @@
+//! Finds the PC's lights and keeps them doing what the user chose.
+//!
+//! Three ways to reach them: the lighting controller on Gigabyte boards, Windows Dynamic Lighting, and OpenRGB if the
+//! user runs it. Keyboards, mice and other things on the desk are left alone.
+use crate::board_lights::{self, Board, Port, STRIP, built_in};
+pub use crate::effects::rgb;
+use crate::effects::{Effect, Light, Pc, Rgb, render};
+use crate::openrgb::{self, OpenRgb};
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
+use windows::Devices::Enumeration::DeviceInformation;
+use windows::Devices::Lights::{LampArray, LampArrayKind};
+use windows::UI::Color;
+
+pub const FPS: f64 = 25.0;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lights {
+    /// The app leaves the lights alone until the user turns this on.
+    pub on: bool,
+    /// Everything does what `light` says.
+    pub together: bool,
+    /// The first version kept three places instead. The first of them is what the user saw.
+    #[serde(alias = "places", deserialize_with = "one_or_old")]
+    pub light: Light,
+    /// By the id of the device. One that isn't here follows `light`.
+    pub own: BTreeMap<String, Light>,
+}
+
+fn one_or_old<'de, D: Deserializer<'de>>(d: D) -> Result<Light, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Kept {
+        Old([Light; 3]),
+        One(Light),
+    }
+    Ok(match Kept::deserialize(d)? {
+        Kept::Old([l, ..]) | Kept::One(l) => l,
+    })
+}
+
+impl Default for Lights {
+    fn default() -> Self {
+        Self { on: false, together: true, light: Light::default(), own: BTreeMap::new() }
+    }
+}
+
+impl Lights {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.own.len() > 100 || self.own.keys().any(|k| k.len() > 500) {
+            return Err("Too many lights".into());
+        }
+        std::iter::once(&self.light).chain(self.own.values()).try_for_each(Light::validate)
+    }
+
+    fn of(&self, device: &str) -> &Light {
+        self.own.get(device).filter(|_| !self.together).unwrap_or(&self.light)
+    }
+}
+
+/// Seconds that the page's preview counts too, so both show the same moment.
+pub fn clock() -> f64 {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs_f64() % 86400.0
+}
+
+#[derive(Clone, Serialize)]
+pub struct Found {
+    id: String,
+    name: String,
+    about: String,
+    /// How many can have their own colour.
+    lights: usize,
+    /// "board", "windows" or "openrgb"
+    through: &'static str,
+    /// Windows gives its lights to one app at a time, usually the one in front.
+    ready: bool,
+}
+
+#[derive(Clone, Default, Serialize)]
+pub struct Status {
+    /// False until the first search is over.
+    looked: bool,
+    devices: Vec<Found>,
+    board: Option<String>,
+    openrgb: bool,
+    problem: Option<String>,
+}
+
+enum Way {
+    Board(Port),
+    Windows(LampArray),
+    OpenRgb(usize),
+}
+
+#[derive(PartialEq)]
+enum Shown {
+    /// The controller runs this by itself.
+    Own(Light),
+    Colors(Vec<Rgb>),
+}
+
+struct Device {
+    found: Found,
+    way: Way,
+    shown: Option<Shown>,
+}
+
+/// Everything that can light up. Lives on the engine's thread.
+#[derive(Default)]
+struct Rig {
+    board: Option<Board>,
+    openrgb: Option<OpenRgb>,
+    devices: Vec<Device>,
+}
+
+impl Rig {
+    /// Adds what is missing and leaves what already works alone.
+    fn look(&mut self, model: Option<&str>) {
+        if self.board.is_none()
+            && let Some(mut board) = Board::open()
+            && board.begin().is_ok()
+        {
+            for (i, (name, about, port)) in board_lights::places(model).into_iter().enumerate() {
+                let lights = if matches!(port, Port::Strip(_)) { STRIP } else { 1 };
+                self.add(format!("board:{i}"), name, about, lights, "board", Way::Board(port));
+            }
+            self.board = Some(board);
+        }
+        for (id, name, array) in windows_lights().unwrap_or_default() {
+            let id = format!("windows:{id}");
+            if self.devices.iter().all(|d| d.found.id != id) {
+                let lights = array.LampCount().unwrap_or(0).clamp(0, 2000) as usize;
+                self.add(id, &name, "Through Windows Dynamic Lighting", lights, "windows", Way::Windows(array));
+            }
+        }
+        if self.openrgb.is_none()
+            && let Ok(mut line) = OpenRgb::connect(([127, 0, 0, 1], openrgb::PORT).into())
+        {
+            for i in 0..line.devices.len() {
+                let d = &line.devices[i];
+                // Two programs on one controller would fight over it.
+                if d.leds == 0 || d.on_the_desk() || (d.is_board() && self.board.is_some()) {
+                    continue;
+                }
+                let (name, lights) = (d.name.clone(), d.leds);
+                // Two equal memory modules need two ids.
+                let same = line.devices[..i].iter().filter(|o| o.name == name).count();
+                let id = if same == 0 { format!("openrgb:{name}") } else { format!("openrgb:{name}#{}", same + 1) };
+                if line.take_over(i).is_ok() {
+                    self.add(id, &name, "Through OpenRGB", lights, "openrgb", Way::OpenRgb(i));
+                }
+            }
+            self.openrgb = Some(line);
+        }
+    }
+
+    fn add(&mut self, id: String, name: &str, about: &str, lights: usize, through: &'static str, way: Way) {
+        if lights > 0 {
+            let found = Found { id, name: name.into(), about: about.into(), lights, through, ready: true };
+            self.devices.push(Device { found, way, shown: None });
+        }
+    }
+
+    fn drop_openrgb(&mut self) {
+        self.openrgb = None;
+        self.devices.retain(|d| !matches!(d.way, Way::OpenRgb(_)));
+    }
+
+    /// Sends only what changed since the last time.
+    fn show(&mut self, want: &Lights, secs: f64, pc: Pc) -> Result<(), String> {
+        for d in &mut self.devices {
+            let light = want.of(&d.found.id);
+            if let Way::Windows(array) = &d.way {
+                d.found.ready = array.IsAvailable().unwrap_or(false);
+                if !d.found.ready {
+                    d.shown = None;
+                    continue;
+                }
+            }
+            let next = match d.way {
+                Way::Board(_) if built_in(light) => Shown::Own(light.clone()),
+                _ => Shown::Colors(render(light, d.found.lights, secs, pc)),
+            };
+            if d.shown.as_ref() == Some(&next) {
+                continue;
+            }
+            match (&d.way, &next) {
+                (Way::Board(port), next) => {
+                    let board = self.board.as_mut().ok_or("The lighting controller on the motherboard is gone")?;
+                    match next {
+                        Shown::Own(l) => board.run(*port, l)?,
+                        Shown::Colors(c) => board.show(*port, c)?,
+                    }
+                }
+                (Way::Windows(array), Shown::Colors(c)) => {
+                    let colors: Vec<Color> = c.iter().map(|&[r, g, b]| Color { A: 255, R: r, G: g, B: b }).collect();
+                    let all: Vec<i32> = (0..colors.len() as i32).collect();
+                    array.SetColorsForIndices(&colors, &all).map_err(|e| format!("Windows refused to light {}: {}", d.found.name, e.message()))?;
+                }
+                (Way::OpenRgb(i), Shown::Colors(c)) => {
+                    self.openrgb.as_mut().ok_or("OpenRGB is gone")?.show(*i, c).map_err(|_| "OpenRGB stopped answering")?;
+                }
+                _ => {}
+            }
+            d.shown = Some(next);
+        }
+        self.board.as_mut().map_or(Ok(()), Board::finish)
+    }
+
+    /// Leaves something that needs no app, so no light freezes in the middle of an effect.
+    fn settle(&mut self, want: &Lights) {
+        let mut calm = want.clone();
+        calm.light = resting(&want.light);
+        calm.own.values_mut().for_each(|l| *l = resting(l));
+        let _ = self.show(&calm, 0.0, Pc::default());
+    }
+}
+
+/// The nearest thing a controller can do alone, or a colour that stays.
+fn resting(l: &Light) -> Light {
+    let effect = match l.effect {
+        _ if built_in(l) || !l.moves() => return l.clone(),
+        Effect::Breathing | Effect::Flashing | Effect::DoubleFlash => l.effect,
+        Effect::Cycle | Effect::Random | Effect::Rainbow => Effect::Cycle,
+        _ => Effect::Steady,
+    };
+    Light { effect, more: vec![], ..l.clone() }
+}
+
+fn windows_lights() -> windows::core::Result<Vec<(String, String, LampArray)>> {
+    // Keyboards, mice, headsets and the like stay as they are.
+    let ours = [LampArrayKind::Undefined, LampArrayKind::Scene, LampArrayKind::Chassis];
+    let mut found = vec![];
+    for info in DeviceInformation::FindAllAsyncAqsFilter(&LampArray::GetDeviceSelector()?)?.join()? {
+        let id = info.Id()?;
+        // One that is broken doesn't hide the others.
+        if let Ok(array) = LampArray::FromIdAsync(&id).and_then(|a| a.join())
+            && ours.contains(&array.LampArrayKind()?)
+        {
+            found.push((String::from_utf16_lossy(&id), String::from_utf16_lossy(&info.Name()?), array));
+        }
+    }
+    Ok(found)
+}
+
+#[derive(Default)]
+struct Orders {
+    want: Lights,
+    pc: Pc,
+    look: bool,
+    restart: bool,
+    quit: bool,
+    news: bool,
+    /// Some light would stop moving without the app.
+    busy: bool,
+    status: Status,
+}
+
+#[derive(Clone, Default)]
+pub struct Engine(Arc<(Mutex<Orders>, Condvar)>);
+
+impl Engine {
+    fn orders(&self) -> MutexGuard<'_, Orders> {
+        self.0.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn tell(&self, change: impl FnOnce(&mut Orders)) {
+        let mut o = self.orders();
+        change(&mut o);
+        o.news = true;
+        self.0.1.notify_all();
+    }
+
+    pub fn want(&self, lights: Lights) {
+        self.tell(|o| o.want = lights);
+    }
+
+    /// Doesn't wake the engine. The effects that follow the PC look by themselves.
+    pub fn feed(&self, pc: Pc) {
+        self.orders().pc = pc;
+    }
+
+    /// Controllers forget the app's lights when they lose power, as in sleep.
+    pub fn restart(&self) {
+        self.tell(|o| o.restart = true);
+    }
+
+    pub fn look(&self) {
+        self.tell(|o| o.look = true);
+    }
+
+    pub fn status(&self) -> Status {
+        self.orders().status.clone()
+    }
+
+    pub fn needs_app(&self) -> bool {
+        self.orders().busy
+    }
+
+    pub fn pc(&self) -> Pc {
+        self.orders().pc
+    }
+
+    /// Waits a moment, so the lights are left in a good state when the app closes.
+    pub fn stop(&self) {
+        self.tell(|o| o.quit = true);
+        let _ = self.0.1.wait_timeout_while(self.orders(), Duration::from_secs(1), |o| o.quit);
+    }
+
+    pub fn start(&self, model: impl FnOnce() -> Option<String> + Send + 'static) {
+        let me = self.clone();
+        thread::spawn(move || {
+            me.run(model());
+            me.orders().quit = false;
+            me.0.1.notify_all();
+        });
+    }
+
+    fn run(&self, model: Option<String>) {
+        let mut rig = Rig::default();
+        let (mut looked, mut lit) = (false, false);
+        let mut retry: Option<Instant> = None;
+        let mut heard = Instant::now();
+        let mut next = Instant::now();
+        loop {
+            let (want, pc, look, restart, quit) = {
+                let mut o = self.orders();
+                o.news = false;
+                (o.want.clone(), o.pc, std::mem::take(&mut o.look), std::mem::take(&mut o.restart), o.quit)
+            };
+            if quit || (lit && !want.on) {
+                if lit {
+                    rig.settle(&want);
+                }
+                if quit {
+                    return;
+                }
+            }
+            let retrying = retry.is_some_and(|at| at <= Instant::now());
+            if restart || retrying {
+                rig = Rig::default();
+                retry = None;
+            }
+            if look || ((want.on || looked) && (!looked || restart || retrying)) {
+                rig.look(model.as_deref());
+                looked = true;
+            }
+            if heard.elapsed() > Duration::from_secs(1) {
+                heard = Instant::now();
+                if rig.openrgb.as_ref().is_some_and(OpenRgb::changed) {
+                    rig.drop_openrgb();
+                    rig.look(model.as_deref());
+                }
+            }
+
+            let mut problem = None;
+            if want.on && retry.is_none() {
+                problem = rig.show(&want, clock(), pc).err();
+                if problem.is_some() {
+                    retry = Some(Instant::now() + Duration::from_secs(3));
+                }
+            }
+            lit = want.on;
+            let used = || rig.devices.iter().map(|d| (d, want.of(&d.found.id)));
+            let busy = want.on && used().any(|(d, l)| l.moves() && !(matches!(d.way, Way::Board(_)) && built_in(l)));
+            let pace = if !want.on || rig.devices.is_empty() {
+                None
+            } else if retry.is_some() {
+                Some(3.0)
+            } else if used().any(|(d, l)| d.found.ready && l.moves() && !follows(l) && !(matches!(d.way, Way::Board(_)) && built_in(l))) {
+                Some(1.0 / FPS)
+            } else if used().any(|(d, l)| follows(l) || d.found.through == "windows") || rig.openrgb.is_some() {
+                Some(1.0)
+            } else {
+                None
+            };
+
+            let mut o = self.orders();
+            o.busy = busy;
+            // A problem stays on the page until a try goes well.
+            let problem = if retry.is_some() { problem.or(o.status.problem.take()) } else { problem };
+            o.status = Status {
+                looked,
+                devices: rig.devices.iter().map(|d| d.found.clone()).collect(),
+                board: rig.board.as_ref().map(Board::name),
+                openrgb: rig.openrgb.is_some(),
+                problem,
+            };
+            match pace {
+                Some(secs) => {
+                    // Counted from the last plan, because Windows wakes a thread up to 16 ms late.
+                    let (now, step) = (Instant::now(), Duration::from_secs_f64(secs));
+                    next = retry.map_or((next + step).clamp(now, now + step), |at| at.max(now));
+                    drop(self.0.1.wait_timeout_while(o, next - now, |o| !o.news));
+                }
+                None => drop(self.0.1.wait_while(o, |o| !o.news)),
+            }
+        }
+    }
+}
+
+fn follows(l: &Light) -> bool {
+    matches!(l.effect, Effect::Temperature | Effect::Load)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_versions_choice_is_kept() {
+        let old = r##"{"on":true,"together":true,"places":[
+            {"effect":"double_flash","color":"#19e36b","brightness":80,"speed":10},
+            {"effect":"steady","color":"#7a3cff","brightness":100,"speed":5},
+            {"effect":"steady","color":"#7a3cff","brightness":100,"speed":5}]}"##;
+        let l: Lights = serde_json::from_str(old).unwrap();
+        assert!(l.on && l.together);
+        assert_eq!((l.light.effect, l.light.color.as_str(), l.light.brightness), (Effect::DoubleFlash, "#19e36b", 80));
+        assert_eq!(serde_json::from_str::<Lights>(&serde_json::to_string(&l).unwrap()).unwrap(), l);
+        assert_eq!(serde_json::from_str::<Lights>("{}").unwrap(), Lights::default());
+    }
+
+    #[test]
+    fn a_device_follows_the_common_light_until_it_has_its_own() {
+        let mut l = Lights { together: false, ..Default::default() };
+        l.own.insert("board:1".into(), Light { effect: Effect::Fire, ..Default::default() });
+        assert_eq!((l.of("board:0").effect, l.of("board:1").effect), (Effect::Steady, Effect::Fire));
+        l.together = true;
+        assert_eq!(l.of("board:1").effect, Effect::Steady);
+        l.own.insert("x".into(), Light { speed: 0, ..Default::default() });
+        assert!(l.validate().is_err());
+    }
+
+    #[test]
+    fn what_stays_behind_needs_no_app() {
+        for effect in [Effect::Rainbow, Effect::Comet, Effect::Fire, Effect::Load, Effect::Breathing] {
+            assert!(built_in(&resting(&Light { effect, more: vec!["#00ff00".into()], ..Default::default() })), "{effect:?}");
+        }
+        // A mix that stands still can stay as it is.
+        let mix = Light { more: vec!["#00ff00".into()], ..Default::default() };
+        assert_eq!(resting(&mix), mix);
+    }
+
+    #[test]
+    fn the_engine_stops_without_ever_touching_lights_it_was_not_given() {
+        let e = Engine::default();
+        e.start(|| None);
+        e.feed(Pc { heat: Some(50.0), load: 0.1 });
+        let from = Instant::now();
+        e.stop();
+        assert!(from.elapsed() < Duration::from_millis(900));
+        assert!(!e.status().looked);
+    }
+
+    #[test]
+    #[ignore = "changes the real lights: EFFECT, COLORS (#rrggbb,...) and SECS"]
+    fn real_lights_play() {
+        let var = |n: &str| std::env::var(n).ok();
+        let mut colors = var("COLORS").unwrap_or("#ff0000".into()).split(',').map(String::from).collect::<Vec<_>>();
+        let light = Light {
+            effect: serde_json::from_value(var("EFFECT").unwrap_or("rainbow".into()).into()).unwrap(),
+            color: colors.remove(0),
+            more: colors,
+            ..Default::default()
+        };
+        light.validate().unwrap();
+        let e = Engine::default();
+        e.start(|| Some("Gigabyte Technology Co., Ltd. B760M GAMING DDR4".into()));
+        e.want(Lights { on: true, light, ..Default::default() });
+        thread::sleep(Duration::from_secs_f64(var("SECS").and_then(|s| s.parse().ok()).unwrap_or(5.0)));
+        println!("{}", serde_json::to_string_pretty(&e.status()).unwrap());
+        e.stop();
+        assert_eq!(e.status().problem, None);
+    }
+}
