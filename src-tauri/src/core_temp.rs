@@ -35,7 +35,26 @@ pub fn hottest() -> Option<f64> {
     parse(&data)
 }
 
-fn shared(name: PCWSTR) -> Option<[u8; SIZE]> {
+/// The newer layout begins the same and adds the power of each processor.
+const SIZE_EX: usize = 3716;
+const HAS_POWER: usize = 2687;
+const VERSION: usize = 2688;
+const POWER: usize = 3204;
+
+/// What the processor draws, for PCs whose Windows has no energy meter for it.
+pub fn watts() -> Option<f64> {
+    let data = shared::<SIZE_EX>(w!("Global\\CoreTempMappingObjectEx")).or_else(|| shared(w!("CoreTempMappingObjectEx")))?;
+    parse_watts(&data)
+}
+
+fn parse_watts(d: &[u8; SIZE_EX]) -> Option<f64> {
+    let word = |at: usize| u32::from_le_bytes(d[at..at + 4].try_into().unwrap());
+    let cpus = Some(word(CPUS) as usize).filter(|n| (1..=128).contains(n) && word(VERSION) >= 2 && d[HAS_POWER] == 1)?;
+    let w: f64 = (0..cpus).map(|i| f32::from_bits(word(POWER + i * 4)) as f64).sum();
+    (0.5..=2000.0).contains(&w).then_some(w)
+}
+
+fn shared<const SIZE: usize>(name: PCWSTR) -> Option<[u8; SIZE]> {
     unsafe {
         let mapping = OpenFileMappingW(FILE_MAP_READ.0, false, name).ok()?;
         let view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, SIZE);
@@ -232,6 +251,19 @@ mod tests {
     }
 
     #[test]
+    fn power_is_read_only_when_core_temp_offers_it() {
+        let mut d = [0u8; SIZE_EX];
+        assert_eq!(parse_watts(&d), None);
+        (d[CPUS], d[HAS_POWER], d[VERSION]) = (1, 1, 2);
+        assert_eq!(parse_watts(&d), None, "0 W is no reading");
+        d[POWER..POWER + 4].copy_from_slice(&65.5f32.to_le_bytes());
+        assert_eq!(parse_watts(&d), Some(65.5));
+        d[VERSION] = 1;
+        assert_eq!(parse_watts(&d), None);
+        assert_eq!(parse_watts(&[255; SIZE_EX]), None);
+    }
+
+    #[test]
     #[ignore = "needs Core Temp running"]
     fn numbers_leave_the_tray() {
         println!("removed {}, still reads {:?}", clear_tray(), hottest());
@@ -241,7 +273,8 @@ mod tests {
     #[test]
     #[ignore = "needs Core Temp running"]
     fn live() {
-        let d = shared(w!("Global\\CoreTempMappingObject")).or_else(|| shared(w!("CoreTempMappingObject"))).expect("Core Temp is not running");
+        let d: [u8; SIZE] = shared(w!("Global\\CoreTempMappingObject")).or_else(|| shared(w!("CoreTempMappingObject"))).expect("Core Temp is not running");
+        println!("power {:?}", watts());
         println!("{} | {} cores | hottest {:?}", String::from_utf8_lossy(&d[2584..2684]).trim_matches('\0'), d[CORES], parse(&d));
     }
 

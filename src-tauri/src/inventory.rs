@@ -54,13 +54,6 @@ struct Bios {
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct Module {
-    manufacturer: Option<String>,
-    capacity: Option<u64>,
-    configured_clock_speed: Option<u32>,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
 struct PhysicalDisk {
     device_id: String,
     friendly_name: String,
@@ -148,16 +141,7 @@ pub fn read() -> Inventory {
             [b.manufacturer, b.product].into_iter().flatten().collect::<Vec<_>>().join(" ")
         }),
         bios: rows::<Bios>(main, "SELECT SMBIOSBIOSVersion FROM Win32_BIOS").into_iter().next().and_then(|b| b.version),
-        memory: rows::<Module>(main, "SELECT Manufacturer, Capacity, ConfiguredClockSpeed FROM Win32_PhysicalMemory")
-            .into_iter()
-            .map(|m| {
-                let mut parts = vec![];
-                parts.extend(m.capacity.map(|c| format!("{} GB", c >> 30)));
-                parts.extend(m.manufacturer.map(|n| n.trim().to_string()));
-                parts.extend(m.configured_clock_speed.map(|s| format!("at {s} MT/s")));
-                parts.join(" ")
-            })
-            .collect(),
+        memory: crate::modules::read(),
         drives,
         adapters: rows::<NetConfig>(
             main,

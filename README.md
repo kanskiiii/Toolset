@@ -29,18 +29,20 @@ There are eight themes, and you can make your own.
 2. The installer offers to set up **Core Temp**, the free program by Arthur Liberman that reads the CPU temperature. Its licence doesn't allow copies inside other installers, so Windows downloads it from [alcpu.com](https://www.alcpu.com/CoreTemp/). The app then runs it out of sight. If you say no, everything except the CPU temperature and some power figures still works.
 3. The app needs administrator rights to read data per app, so Windows asks each time you open it.
 
+**Updates:** when there is a new version, an **Update** button appears in the app's sidebar. It downloads the new installer from this page, checks its SHA-256 and opens the app again. Your settings and history stay. Version 0.1.0 doesn't have the button yet, so update that one by hand once.
+
 Your readings and settings are in a `data` folder beside the program. The uninstaller leaves that folder, so delete it yourself if you want it gone.
 
 ## What works on which PC
 
 - Made for and tested on one Windows 11 PC. Other PCs may show less. Tell me in [Issues](https://github.com/kanskiiii/Toolset/issues).
-- Graphics card readings need an NVIDIA card.
+- **Graphics cards:** NVIDIA, AMD and Intel. Power is read on NVIDIA and AMD cards. AMD and Intel support is new and hasn't been tried on real cards yet.
 - **Lights:** Gigabyte boards with an ITE lighting controller are reached directly. Other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which hasn't been tried on real hardware yet.
 - **Not available:** fan speeds, and motherboard and drive power. Windows offers no reading for them without a kernel driver, or at all.
 
 ## What the numbers mean
 
-- **Measured:** CPU power comes from the processor's energy counters, GPU power from the NVIDIA driver, and wall power from a Shelly plug if you connect one.
+- **Measured:** CPU power comes from the processor's energy counters, GPU power from the NVIDIA or AMD driver, and wall power from a Shelly plug if you connect one.
 - **Estimated:** whole PC = (CPU + GPU + an allowance for other parts) / power supply efficiency. You can change both in Settings.
 - **Data per app** counts sizes and addresses, never contents, and only while the app is open.
 - **Places on the map** are estimates for a network. An address that isn't in the file stays unknown.
@@ -49,7 +51,7 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 
 ## What is sent
 
-Nothing about you or your PC is uploaded. These requests happen only when you ask for them:
+Nothing about you or your PC is uploaded. The app makes one request by itself: when its window opens, it asks github.com for the newest version number. You can turn that off in Settings, General. The rest happens only when you ask for it:
 
 - **Scan:** a request to each address on your home network, and name lookups through your DNS server.
 - **Smart plug:** a request to the address you enter.

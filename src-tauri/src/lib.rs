@@ -6,12 +6,14 @@ mod dirlist;
 mod diagnose;
 mod firewall;
 mod geo;
+mod gpu;
 mod inventory;
 mod board_lights;
 mod effects;
 mod lights;
 mod openrgb;
 mod meter;
+mod modules;
 mod net;
 mod power;
 mod report;
@@ -22,6 +24,7 @@ mod signature;
 mod space;
 mod startup;
 mod threats;
+mod update;
 mod world;
 
 use chrono::{Local, NaiveDate};
@@ -201,8 +204,15 @@ impl Pending {
 
 fn measure(s: &Sample, cfg: &Settings, plug: Option<Result<f64, String>>) -> Power {
     let cpu_package = Reading::sensor(s.cpu_package_w, "Windows reports no CPU energy meter on this PC");
-    let gpu_board = Reading::sensor(s.gpu_board_w, "No NVIDIA card is reporting its power");
-    let estimate = power::estimate_total(&cpu_package, &gpu_board, cfg.base_watts, cfg.psu_efficiency);
+    let built_in = s.gpu.as_ref().is_some_and(|g| g.built_in);
+    let gpu_board = Reading::sensor(s.gpu_board_w.filter(|_| !built_in), match &s.gpu {
+        Some(g) if g.built_in => "Built into the processor, so its power is counted there",
+        Some(_) => "The graphics driver doesn't report its power",
+        None => "No graphics card is answering",
+    });
+    // Graphics inside the processor add nothing of their own.
+    let nothing = Reading { value: Some(0.0), source: Source::Measured, reason: None };
+    let estimate = power::estimate_total(&cpu_package, if built_in { &nothing } else { &gpu_board }, cfg.base_watts, cfg.psu_efficiency);
     let wall = plug.as_ref().and_then(|p| p.as_ref().ok()).copied();
     let (total, allowance_w, loss_w) = match wall {
         // A plug can truly read 0 W, for example when the PC is not the thing plugged into it.
@@ -218,7 +228,7 @@ fn measure(s: &Sample, cfg: &Settings, plug: Option<Result<f64, String>>) -> Pow
         Extra { label: "CPU power limits (PL1, PL2)", reading: Reading::unavailable("Only readable with a kernel driver") },
         Extra {
             label: "GPU chip and video memory",
-            reading: Reading::unavailable("Only whole-board power is read from the NVIDIA driver"),
+            reading: Reading::unavailable("Graphics drivers only give the power of the whole card"),
         },
         Extra { label: "Motherboard", reading: Reading::unavailable("Windows exposes no motherboard power sensor") },
         Extra { label: "Drives", reading: Reading::unavailable("Windows exposes no drive power reading") },
@@ -710,6 +720,27 @@ fn download_data(app: AppHandle, core: Shared, what: String) -> Result<(), Strin
     }
 }
 
+/// The newer version, if there is one.
+#[tauri::command(async)]
+fn check_update() -> Result<Option<String>, String> {
+    Ok(update::find(&home_dir().map_err(text)?)?.map(|l| l.version))
+}
+
+/// Ends the app when it works. The installer opens the new version.
+#[tauri::command(async)]
+fn install_update(app: AppHandle, core: Shared) -> Result<(), String> {
+    let _one_at_a_time = core.downloading.try_lock().map_err(|_| "A download is already running")?;
+    let home = home_dir().map_err(text)?;
+    let latest = update::find(&home)?.ok_or("This is already the newest version")?;
+    let done = update::install(&home, &latest, || core.core_temp.stop());
+    if done.is_err() && lock(&core.settings).start_core_temp {
+        let _ = core.core_temp.start();
+    }
+    done?;
+    app.exit(0);
+    Ok(())
+}
+
 // OpenWorld. The interface calls these only for a layer that is on, or for a country or network the user picked.
 #[tauri::command(async)]
 fn get_layer(core: Shared, name: String) -> Result<world::Layer, String> {
@@ -962,10 +993,13 @@ fn pause_when_minimised(window: &WebviewWindow) {
     });
 }
 
+fn home_dir() -> std::io::Result<PathBuf> {
+    Ok(std::env::current_exe()?.parent().ok_or(std::io::ErrorKind::NotFound)?.into())
+}
+
 /// Beside the program, so the data stays on the drive the user put the app on.
 fn data_dir() -> std::io::Result<PathBuf> {
-    let exe = std::env::current_exe()?;
-    let dir = exe.parent().ok_or(std::io::ErrorKind::NotFound)?.join("data");
+    let dir = home_dir()?.join("data");
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -1001,6 +1035,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| open_window(app)))
         .setup(|app| {
             let dir = data_dir()?;
+            update::tidy(&dir);
             let db = Db::open(&dir.join("kanski.db"))?;
             let settings = db.settings()?;
             // The live charts pick up where the last run stopped, if that was a moment ago.
@@ -1090,6 +1125,8 @@ pub fn run() {
             get_devices,
             get_places,
             download_data,
+            check_update,
+            install_update,
             get_layer,
             get_country,
             look_up,

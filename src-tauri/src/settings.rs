@@ -21,6 +21,8 @@ pub struct Settings {
     pub currency: String,
     /// The user asked for Core Temp to come and go with the app.
     pub start_core_temp: bool,
+    /// Ask GitHub for a newer version when the window opens.
+    pub check_updates: bool,
     /// None until the user enters one: no tariff is assumed.
     pub price_per_kwh: Option<f64>,
     pub base_watts: f64,
@@ -46,6 +48,7 @@ impl Default for Settings {
             retention_days: 30,
             currency: "PLN".into(),
             start_core_temp: true,
+            check_updates: true,
             price_per_kwh: None,
             base_watts: 35.0,
             psu_efficiency: 0.88,

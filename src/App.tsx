@@ -42,6 +42,26 @@ function WindowControls({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Appears only when there is a newer version. Without internet it stays away and says nothing. */
+function Update() {
+  const [version, setVersion] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => void api.checkUpdate().then(setVersion, () => {}), []);
+  if (!version) return null;
+  const install = () => {
+    setBusy(true);
+    setError(null);
+    api.installUpdate().catch((e) => { setError(String(e)); setBusy(false); });
+  };
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-1 mt-3">
+      <button className="button main press w-full" onClick={install} disabled={busy}>{busy ? "Downloading…" : `Update to ${version}`}</button>
+      <p role="status" className="px-2 pt-1.5 text-[12px] text-ink-2">{error ?? "The app closes and opens again by itself."}</p>
+    </motion.div>
+  );
+}
+
 export function App() {
   const { snapshot, inventory, fatal } = useSnapshot();
   const [cfg, setCfg] = useState<Settings | null>(null);
@@ -117,6 +137,7 @@ export function App() {
               </Fragment>
             ))}
           </nav>
+          {cfg?.check_updates && <Update />}
           <p data-tauri-drag-region className="px-3 pt-3 font-display text-[15px] font-semibold">Ultimate Toolset</p>
         </aside>
 

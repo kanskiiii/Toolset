@@ -92,7 +92,7 @@ export interface Snapshot {
   cpu: { usage: number; cores: number[]; mhz: number | null; temp: number | null };
   gpu: {
     name: string; usage: number | null; vram_used: number | null; vram_total: number | null; temp: number | null;
-    core_mhz: number | null; memory_mhz: number | null; fan_pct: number | null; limit_w: number | null;
+    core_mhz: number | null; memory_mhz: number | null; fan_pct: number | null; fan_rpm: number | null; limit_w: number | null; built_in: boolean;
   } | null;
   memory: { total: number; used: number; available: number };
   volumes: { mount: string; label: string; total: number; free: number; read_bps: number; write_bps: number }[];
@@ -143,7 +143,7 @@ export interface Ending { ending: string; about: string; size: number; files: nu
 export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; problem: string | null }
 export interface Settings {
   theme: ThemeId; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
-  start_core_temp: boolean; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
+  start_core_temp: boolean; check_updates: boolean; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
   warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number;
 }
 export type EnergyPeriods = Record<"today" | "week" | "month", Energy>;
@@ -181,6 +181,8 @@ export const api = {
   devices: (scan: boolean) => invoke<DeviceView>("get_devices", { scan }),
   places: (period: Days | null) => invoke<Places>("get_places", { period }),
   download: (what: "places" | "threats") => invoke<void>("download_data", { what }),
+  checkUpdate: () => invoke<string | null>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
   layer: <T>(name: LayerId) => invoke<Layer<T>>("get_layer", { name }),
   country: (number: string, ask: boolean) => invoke<Layer<CountryFacts>>("get_country", { number, ask }),
   lookUp: (text: string) => invoke<Lookup>("look_up", { text }),

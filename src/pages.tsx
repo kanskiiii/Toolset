@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { ArrowDown, ArrowUp, CalendarDays, CalendarRange, ChevronRight, Database, Hourglass, Palette, SlidersHorizontal, Sun, Timer, TriangleAlert, Zap, CircuitBoard, Cpu, Gpu, HardDrive, HeartPulse, LayoutGrid, MemoryStick, Network, Shield, ShieldAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
@@ -85,7 +86,7 @@ export function Overview({ s, inv, cfg, go }: PageProps) {
 
       <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         <LiveTile name="CPU" icon={Cpu} tone="var(--cpu)" value={s.cpu.usage} format={percent} note={[s.cpu.mhz && `${(s.cpu.mhz / 1000).toFixed(2)} GHz`, watts(s.power.cpu_package.value)].filter(Boolean).join(", ")} open={() => go("hardware", "cpu")}><Spark points={points} max={100} lines={[{ key: "cpu_pct", color: "var(--cpu)" }]} /></LiveTile>
-        <LiveTile name="Graphics card" icon={Gpu} tone="var(--gpu)" value={s.gpu?.usage ?? null} format={percent} note={s.gpu ? `${bytes(s.gpu.vram_used)} of ${bytes(s.gpu.vram_total)}, ${watts(s.power.gpu_board.value)}` : "No NVIDIA card found"} open={() => go("hardware", "gpu")}><Spark points={points} max={100} lines={[{ key: "gpu_pct", color: "var(--gpu)" }]} /></LiveTile>
+        <LiveTile name="Graphics card" icon={Gpu} tone="var(--gpu)" value={s.gpu?.usage ?? null} format={percent} note={s.gpu ? `${bytes(s.gpu.vram_used)} of ${bytes(s.gpu.vram_total)}, ${watts(s.power.gpu_board.value)}` : "No graphics card found"} open={() => go("hardware", "gpu")}><Spark points={points} max={100} lines={[{ key: "gpu_pct", color: "var(--gpu)" }]} /></LiveTile>
         <LiveTile name="Memory" icon={MemoryStick} tone="var(--ram)" value={(s.memory.used / s.memory.total) * 100} format={percent} note={`${bytes(s.memory.used)} of ${bytes(s.memory.total)}`} open={() => go("hardware", "memory")}><Spark points={points} max={100} lines={[{ key: "ram_pct", color: "var(--ram)" }]} /></LiveTile>
         <LiveTile name="Download" icon={ArrowDown} tone="var(--down)" value={s.traffic.down_bps} format={speed} note={`Upload ${speed(s.traffic.up_bps)}`} open={() => go("traffic")}><Spark points={points} lines={[{ key: "down_bps", color: "var(--down)" }, { key: "up_bps", color: "var(--up)" }]} /></LiveTile>
       </div>
@@ -232,7 +233,7 @@ export function Hardware({ s, inv, cfg, part: start }: PageProps) {
   const tabs: (TabItem<Part> & { model: string; pct?: number | null; bar?: string })[] = [
     { id: "all", name: "All parts", icon: LayoutGrid, tone: "var(--rest)", live: "Summary", model: "" },
     { id: "cpu", name: "CPU", icon: Cpu, tone: "var(--cpu)", live: [percent(s.cpu.usage), s.cpu.temp != null && degrees(s.cpu.temp)].filter(Boolean).join(", "), model: inv?.cpu ?? "–", pct: s.cpu.usage, bar: "cpu" },
-    { id: "gpu", name: "GPU", icon: Gpu, tone: "var(--gpu)", live: [percent(g?.usage), g?.temp != null && degrees(g.temp)].filter(Boolean).join(", "), model: g?.name ?? "No NVIDIA card is answering", pct: g?.usage, bar: "gpu" },
+    { id: "gpu", name: "GPU", icon: Gpu, tone: "var(--gpu)", live: [percent(g?.usage), g?.temp != null && degrees(g.temp)].filter(Boolean).join(", "), model: g?.name ?? "No graphics card is answering", pct: g?.usage, bar: "gpu" },
     { id: "memory", name: "Memory", icon: MemoryStick, tone: "var(--ram)", live: percent(memory), model: sticks.join(", ") || bytes(s.memory.total), pct: memory, bar: "ram" },
     { id: "drives", name: "Drives", icon: HardDrive, tone: "var(--down)", live: lives.length ? `${Math.min(...lives)}% life` : `${inv?.drives.length ?? 0}`, model: inv?.drives.map((d) => d.model).join(", ") || "–" },
     { id: "board", name: "Board", icon: CircuitBoard, tone: "#e06f1a", live: s.uptime != null ? duration(s.uptime) : "–", model: inv?.board ?? "–" },
@@ -303,11 +304,11 @@ export function Hardware({ s, inv, cfg, part: start }: PageProps) {
                   <dl>
                     <Fact label="Temperature">{degrees(g.temp)}</Fact>
                     <Fact label="Core and memory clock">{g.core_mhz ?? "–"} / {g.memory_mhz ?? "–"} MHz</Fact>
-                    <Fact label="Fan">{g.fan_pct === 0 ? "Stopped" : percent(g.fan_pct)}</Fact>
-                    <Fact label="Power">{watts(s.power.gpu_board.value)}{g.limit_w && ` of ${Math.round(g.limit_w)} W`}</Fact>
+                    <Fact label="Fan">{g.fan_pct === 0 || g.fan_rpm === 0 ? "Stopped" : [g.fan_pct != null && percent(g.fan_pct), g.fan_rpm != null && `${g.fan_rpm.toLocaleString("en")} RPM`].filter(Boolean).join(", ") || "No reading"}</Fact>
+                    <Fact label="Power">{g.built_in ? "Counted with the processor" : watts(s.power.gpu_board.value)}{g.limit_w && ` of ${Math.round(g.limit_w)} W`}</Fact>
                   </dl>
                 </>
-              ) : <p className="text-ink-2">No NVIDIA card is answering. Other brands are not supported yet.</p>}
+              ) : <p className="text-ink-2">No graphics card is answering.</p>}
             </Pane>
             <Pane title="GPU load over time" side={period}><Chart history={history} rangeMs={range} format={percent} max={100} series={[{ key: "gpu_pct", name: "Load", color: "var(--gpu)", wash: true }]} /></Pane>
             <Pane title="GPU temperature"><Chart history={history} rangeMs={range} format={degrees} height={190} series={[{ key: "gpu_temp", name: "Temperature", color: "var(--gpu)" }]} limit={{ value: cfg.warn_gpu_temp, name: "Warning at" }} /></Pane>
@@ -463,6 +464,12 @@ function Autostart() {
   return <Toggle label="Start with Windows" hint="Starts quietly as an icon near the clock when you sign in, so your lights come on. It uses a task in Task Scheduler with administrator rights, so Windows doesn't ask each time." value={on} save={(next) => api.setAutostart(next).then(() => { setOn(next); return null; }, String)} />;
 }
 
+function Updates(props: { value: boolean; save: (on: boolean) => Promise<string | null> }) {
+  const [version, setVersion] = useState("");
+  useEffect(() => void getVersion().then(setVersion), []);
+  return <Toggle label="Look for updates" hint={`You have version ${version}. When the window opens, the app asks GitHub for the newest one and shows a button if there is something new. GitHub sees your IP address, nothing else is sent.`} {...props} />;
+}
+
 export function SettingsPage({ s, cfg, save, part }: PageProps) {
   const [tab, setTab] = useState<SettingsTab>((part as SettingsTab) ?? "look");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -473,7 +480,7 @@ export function SettingsPage({ s, cfg, save, part }: PageProps) {
     <>
       <Tabs label="Settings" value={tab} onChange={setTab} tabs={[
         { id: "look", name: "Look", icon: Palette, tone: "#b0459a", live: "Themes and colours" },
-        { id: "general", name: "General", icon: SlidersHorizontal, tone: "#1c7fd6", live: "Speed and Core Temp" },
+        { id: "general", name: "General", icon: SlidersHorizontal, tone: "#1c7fd6", live: "Speed and updates" },
         { id: "power", name: "Electricity", icon: Zap, tone: "#e06f1a", live: cfg.price_per_kwh == null ? "Price not set" : `${cfg.price_per_kwh} ${cfg.currency}/kWh` },
         { id: "warnings", name: "Warnings", icon: TriangleAlert, tone: "#d6455d", live: "Heat, load and space" },
         { id: "history", name: "History", icon: Database, tone: "#0a9a86", live: `Kept for ${cfg.retention_days} ${cfg.retention_days === 1 ? "day" : "days"}` },
@@ -484,6 +491,7 @@ export function SettingsPage({ s, cfg, save, part }: PageProps) {
         <Choice label="Refresh readings" hint="Slower uses a little less of the PC." value={cfg.refresh_ms} options={[[500, "Twice a second"], [1000, "Every second"], [2000, "Every 2 seconds"], [5000, "Every 5 seconds"]]} save={(refresh_ms) => save({ refresh_ms })} />
         <Autostart />
         <Toggle label="Start Core Temp with the app" hint="It measures the CPU temperature. It runs out of sight and closes with the app." value={cfg.start_core_temp} save={(start_core_temp) => save({ start_core_temp })} />
+        <Updates value={cfg.check_updates} save={(check_updates) => save({ check_updates })} />
       </Pane>}
       {tab === "power" && <><Pane title="Electricity">
         <NumberField label="Price" hint="From your electricity bill. Costs stay hidden until you enter it." unit={`${cfg.currency}/kWh`} value={cfg.price_per_kwh} save={num("price_per_kwh")} optional />

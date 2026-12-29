@@ -10,8 +10,13 @@
   SetRegView lastused
 !macroend
 
+; The app updates itself with /UPDATE. It ran as administrator, so opening it from here doesn't ask again.
 !macro NSIS_HOOK_POSTINSTALL
   Push $R0
+  ${If} $UpdateMode = 1
+    Exec '"$INSTDIR\${MAINBINARYNAME}.exe"'
+    Goto core_temp_done
+  ${EndIf}
   !insertmacro CORE_TEMP_FOLDER
   ${If} $R0 == ""
     MessageBox MB_YESNO|MB_ICONQUESTION "Ultimate Toolset reads the CPU temperature with Core Temp, a free program by Arthur Liberman.$\r$\n$\r$\nSet it up now? It is downloaded from alcpu.com and runs out of sight. With Yes you accept its licence: alcpu.com/CoreTemp/terms.html" /SD IDNO IDNO core_temp_done
@@ -21,8 +26,8 @@
     ${If} $R0 == ""
       MessageBox MB_OK|MB_ICONINFORMATION "Core Temp wasn't installed. Everything else works without it. You can get it later from alcpu.com." /SD IDOK
     ${EndIf}
-    core_temp_done:
   ${EndIf}
+  core_temp_done:
   Pop $R0
 !macroend
 

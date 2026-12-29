@@ -49,7 +49,11 @@ jobs:
           rustup update stable --no-self-update
           rustup default stable
       - name: Installer
-        run: npx tauri build
+        run: |
+          # Otherwise the app would offer the same update for ever.
+          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") { "::error::The tag is $env:GITHUB_REF_NAME but the app says $version"; exit 1 }
+          npx tauri build
       - name: Install it, look, and uninstall it
         run: |
           trap { "::error::$_"; exit 1 }
@@ -64,7 +68,16 @@ jobs:
           Start-Sleep 12
           if ($app.HasExited) { throw "The app ended by itself with $($app.ExitCode)" }
           if (-not (Test-Path "$home_\data")) { throw "The app didn't make its data folder" }
-          Stop-Process -Id $app.Id -Force
+          # What the app does when someone presses Update: the running copy goes, the new one opens, and the data stays.
+          Set-Content "$home_\data\kept.txt" yes
+          $p = Start-Process $setup "/P", "/UPDATE", "/D=$home_" -Wait:$false -PassThru
+          if (-not $p.WaitForExit(120000)) { throw "The update didn't end" }
+          if ($p.ExitCode) { throw "The update ended with $($p.ExitCode)" }
+          Start-Sleep 8
+          $new = Get-Process "Ultimate Toolset" -ErrorAction SilentlyContinue
+          if (-not $new -or $new.Id -contains $app.Id) { throw "The update didn't open the app again" }
+          if (-not (Test-Path "$home_\data\kept.txt")) { throw "The update lost the data" }
+          $new | Stop-Process -Force
           schtasks /Create /TN "Ultimate Toolset" /TR notepad.exe /SC ONCE /ST 23:59 /F
           Start-Process "$home_\uninstall.exe" /S -Wait
           Start-Sleep 5
@@ -93,4 +106,6 @@ jobs:
         run: |
           $sum = (Get-FileHash Ultimate-Toolset-setup.exe -Algorithm SHA256).Hash.ToLower()
           "Download **Ultimate-Toolset-setup.exe** below and run it. The README says what to expect.`n`nSHA-256: ``$sum``" | Out-File notes.md
-          gh release create $env:GITHUB_REF_NAME Ultimate-Toolset-setup.exe --repo $env:GITHUB_REPOSITORY --title "Ultimate Toolset $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes.md --verify-tag
+          # The app reads this to find out about updates.
+          @{ version = $env:GITHUB_REF_NAME.TrimStart('v'); sha256 = $sum } | ConvertTo-Json | Out-File update.json -Encoding utf8NoBOM
+          gh release create $env:GITHUB_REF_NAME Ultimate-Toolset-setup.exe update.json --repo $env:GITHUB_REPOSITORY --title "Ultimate Toolset $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes.md --verify-tag

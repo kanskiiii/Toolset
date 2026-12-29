@@ -1,4 +1,5 @@
-//! Live readings: Windows performance counters, sysinfo and NVIDIA's driver library.
+//! Live readings: Windows performance counters, sysinfo and the graphics card's driver.
+use crate::gpu::Card;
 use nvml_wrapper::{
     Nvml,
     enum_wrappers::device::{Clock, TemperatureSensor},
@@ -18,19 +19,19 @@ use windows::Win32::System::Ioctl::{
     StorageDeviceProtocolSpecificProperty,
 };
 use windows::Win32::System::Performance::{
-    PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PdhAddEnglishCounterW, PdhCloseQuery,
-    PdhCollectQueryData, PdhGetFormattedCounterValue, PdhOpenQueryW,
+    PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PdhAddEnglishCounterW, PdhCloseQuery,
+    PdhCollectQueryData, PdhGetFormattedCounterArrayW, PdhGetFormattedCounterValue, PdhOpenQueryW,
 };
 use windows::core::{HSTRING, PCWSTR};
 
 /// A set of Windows performance counters, added by English name so any Windows language works.
-struct Counters {
+pub struct Counters {
     query: PDH_HQUERY,
     handles: Vec<Option<PDH_HCOUNTER>>,
 }
 
 impl Counters {
-    fn new(paths: &[&str]) -> Self {
+    pub fn new(paths: &[&str]) -> Self {
         let mut query = PDH_HQUERY::default();
         unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut query) };
         let handles = paths
@@ -42,6 +43,24 @@ impl Counters {
             .collect();
         unsafe { PdhCollectQueryData(query) };
         Self { query, handles }
+    }
+
+    pub fn collect(&self) {
+        unsafe { PdhCollectQueryData(self.query) };
+    }
+
+    /// Everything a counter with a star in its path found, by name.
+    pub fn each(&self, counter: usize) -> Vec<(String, f64)> {
+        let Some(h) = self.handles[counter] else { return vec![] };
+        let (mut bytes, mut count) = (0u32, 0u32);
+        unsafe { PdhGetFormattedCounterArrayW(h, PDH_FMT_DOUBLE, &mut bytes, &mut count, None) };
+        // The names lie behind the items in the same memory, so it is sized in bytes and rounded up.
+        let mut items: Vec<PDH_FMT_COUNTERVALUE_ITEM_W> = Vec::with_capacity((bytes as usize).div_ceil(size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>()));
+        if bytes == 0 || unsafe { PdhGetFormattedCounterArrayW(h, PDH_FMT_DOUBLE, &mut bytes, &mut count, Some(items.as_mut_ptr())) } != 0 {
+            return vec![];
+        }
+        unsafe { items.set_len(count as usize) };
+        items.iter().filter(|i| i.FmtValue.CStatus <= 1).map(|i| unsafe { (i.szName.to_string().unwrap_or_default(), i.FmtValue.Anonymous.doubleValue) }).collect()
     }
 
     fn read(&self) -> Vec<Option<f64>> {
@@ -82,7 +101,10 @@ pub struct Gpu {
     pub core_mhz: Option<u32>,
     pub memory_mhz: Option<u32>,
     pub fan_pct: Option<u32>,
+    pub fan_rpm: Option<u32>,
     pub limit_w: Option<f64>,
+    /// Part of the processor, whose power already counts it.
+    pub built_in: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -136,6 +158,8 @@ pub struct Sensors {
     system: System,
     disks: Disks,
     nvml: Option<Nvml>,
+    /// Only looked for when NVIDIA's driver isn't there.
+    card: Option<Card>,
     drives: Vec<u32>,
     drive_health: Vec<DriveHealth>,
     apps: Vec<App>,
@@ -143,12 +167,16 @@ pub struct Sensors {
     disks_at: Instant,
 }
 
-const COUNTERS: [&str; 5] = [
+const COUNTERS: [&str; 8] = [
     r"\Energy Meter(RAPL_Package0_PKG)\Power",
     r"\Energy Meter(RAPL_Package0_PP0)\Power",
     r"\Energy Meter(RAPL_Package0_DRAM)\Power",
     r"\Processor Information(_Total)\Processor Frequency",
     r"\Processor Information(_Total)\% Processor Performance",
+    // The names some AMD processors use instead.
+    r"\Energy Meter(Current Socket Energy)\Power",
+    r"\Energy Meter(Apu Energy)\Power",
+    r"\Energy Meter(VDDCR_VDD Energy)\Power",
 ];
 
 impl Sensors {
@@ -156,11 +184,13 @@ impl Sensors {
     pub fn new(drives: Vec<u32>) -> Result<Self, String> {
         let mut system = System::new().map_err(|e| e.to_string())?;
         system.refresh_cpu_usage();
+        let nvml = Nvml::init().ok().filter(|n| n.device_count().is_ok_and(|n| n > 0));
         Ok(Self {
             counters: Counters::new(&COUNTERS),
             system,
             disks: Disks::new_with_refreshed_list().map_err(|e| e.to_string())?,
-            nvml: Nvml::init().ok(),
+            card: if nvml.is_none() { Card::find() } else { None },
+            nvml,
             drives,
             drive_health: vec![],
             apps: vec![],
@@ -214,16 +244,16 @@ impl Sensors {
                 .collect(),
             drive_health: self.drive_health.clone(),
             apps: self.apps.clone(),
-            cpu_package_w: watts(0),
-            cpu_cores_w: watts(1),
+            cpu_package_w: watts(0).or(watts(5)).or(watts(6)).or_else(crate::core_temp::watts),
+            cpu_cores_w: watts(1).or(watts(7)),
             ram_w: watts(2),
             gpu_board_w,
         }
     }
 
-    // shortcut: first NVIDIA card only, extend when a PC has another brand or two cards.
+    // shortcut: one card only, NVIDIA's first, extend when someone wants two side by side.
     fn gpu(&self) -> (Option<Gpu>, Option<f64>) {
-        let Some(d) = self.nvml.as_ref().and_then(|n| n.device_by_index(0).ok()) else { return (None, None) };
+        let Some(d) = self.nvml.as_ref().and_then(|n| n.device_by_index(0).ok()) else { return self.card.as_ref().map(Card::read).map_or((None, None), |(g, w)| (Some(g), w)) };
         let memory = d.memory_info().ok();
         let gpu = Gpu {
             name: d.name().unwrap_or_else(|_| "NVIDIA GPU".into()),
@@ -234,7 +264,9 @@ impl Sensors {
             core_mhz: d.clock_info(Clock::Graphics).ok(),
             memory_mhz: d.clock_info(Clock::Memory).ok(),
             fan_pct: d.fan_speed(0).ok(),
+            fan_rpm: None,
             limit_w: d.enforced_power_limit().ok().map(|mw| mw as f64 / 1000.0),
+            built_in: false,
         };
         (Some(gpu), d.power_usage().ok().map(|mw| mw as f64 / 1000.0))
     }
