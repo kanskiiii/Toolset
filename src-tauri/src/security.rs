@@ -13,9 +13,9 @@ use std::net::IpAddr;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::System::SecurityCenter::{
     WSC_SECURITY_PROVIDER_ANTIVIRUS, WSC_SECURITY_PROVIDER_FIREWALL, WSC_SECURITY_PROVIDER_HEALTH, WSC_SECURITY_PROVIDER_HEALTH_POOR,
-    WscGetSecurityProviderHealth,
 };
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -319,9 +319,21 @@ fn judge_protection(p: &Protection) -> Vec<Finding> {
     found
 }
 
+type Health = unsafe extern "system" fn(u32, *mut WSC_SECURITY_PROVIDER_HEALTH) -> windows::core::HRESULT;
+
+/// Windows Server has no Security Center. Linked the usual way, its missing file would stop the whole app from starting.
+fn security_center() -> Option<Health> {
+    static ASK: std::sync::OnceLock<Option<Health>> = std::sync::OnceLock::new();
+    *ASK.get_or_init(|| unsafe {
+        let file = LoadLibraryExW(windows::core::w!("wscapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+        let ask = GetProcAddress(file, windows::core::s!("WscGetSecurityProviderHealth"))?;
+        Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, Health>(ask))
+    })
+}
+
 fn healthy(provider: u32) -> Option<bool> {
     let mut health = WSC_SECURITY_PROVIDER_HEALTH::default();
-    unsafe { WscGetSecurityProviderHealth(provider, &mut health) }.ok()?;
+    unsafe { security_center()?(provider, &mut health) }.ok().ok()?;
     match health.0 {
         0 => Some(true),
         h if h == WSC_SECURITY_PROVIDER_HEALTH_POOR.0 => Some(false),
