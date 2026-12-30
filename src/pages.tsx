@@ -480,14 +480,15 @@ export function SettingsPage({ s, cfg, save, part }: PageProps) {
   return (
     <>
       <Tabs label="Settings" value={tab} onChange={setTab} tabs={[
-        { id: "look", name: "Appearance", icon: Palette, tone: "#b0459a", live: "Themes and colours" },
+        { id: "look", name: "Appearance", icon: Palette, tone: "#b0459a", live: "Colours and layout" },
         { id: "general", name: "General", icon: SlidersHorizontal, tone: "#1c7fd6", live: "Language, speed and updates" },
         { id: "power", name: "Electricity", icon: Zap, tone: "#e06f1a", live: cfg.price_per_kwh == null ? "Price not set" : `${cfg.price_per_kwh} ${cfg.currency}/kWh` },
         { id: "warnings", name: "Warnings", icon: TriangleAlert, tone: "#d6455d", live: "Heat, load and space" },
         { id: "history", name: "History", icon: Database, tone: "#0a9a86", live: `Kept for ${cfg.retention_days} ${cfg.retention_days === 1 ? "day" : "days"}` },
       ]} />
       <Panel id={tab}>
-      {tab === "look" && <Pane title="Theme"><Themes value={cfg.theme} glows={cfg.glows} save={save} /></Pane>}
+      {tab === "look" && <><Pane title="Theme"><Themes value={cfg.theme} glows={cfg.glows} save={save} /></Pane>
+      <Pane title="Layout"><Choice label="Sections and window buttons" value={cfg.right_side ? 1 : 0} options={[[0, "On the left"], [1, "On the right"]]} save={(v) => save({ right_side: v === 1 })} /></Pane></>}
       {tab === "general" && <Pane title="General">
         <Choice label="Language" hint="Names of programs, files and devices stay as they are." value={cfg.language} options={LANGUAGES.map((l) => [l.id, l.name])} save={(language) => save({ language })} />
         <Choice label="Refresh readings" hint="Slower uses a little less of the PC." value={cfg.refresh_ms} options={[[500, "Twice a second"], [1000, "Every second"], [2000, "Every 2 seconds"], [5000, "Every 5 seconds"]]} save={(refresh_ms) => save({ refresh_ms })} />

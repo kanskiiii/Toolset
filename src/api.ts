@@ -136,15 +136,15 @@ export type Effect = "off" | "steady" | "breathing" | "flashing" | "double_flash
 /** `more` are the colours after the first. `length` is after how many lights a pattern starts again. */
 export interface Light { effect: Effect; color: string; more: string[]; brightness: number; speed: number; length: number; reverse: boolean }
 /** `own` goes by the id of the device. One that isn't there follows `light`. */
-export interface Lights { on: boolean; together: boolean; light: Light; own: Record<string, Light> }
+export interface Lights { on: boolean; together: boolean; light: Light; own: Record<string, Light>; full_strips: boolean }
 /** `file` is null for a folder and for the small files together. `care` says who it belongs to. */
 export interface Block { dir: number; file: number | null; name: string; /** What it takes on the drive, and how long it is. */ size: number; length: number; files: number; folders: number; kind: number; what: "folder" | "file" | "small"; care: "none" | "windows" | "programs"; inside: Block[]; place: string | null }
 export interface Space { drive: string; used: number; root: Block; path: [number, string][]; kinds: number[]; scanned: number; files: number; folders: number; closed: number; /** Bytes of files that have a second name. */ twice: number; secs: number; done: boolean; stopped: boolean; now: string }
 export interface Ending { ending: string; about: string; size: number; files: number }
-export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; problem: string | null }
+export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; calm: boolean; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; problem: string | null; others: string[]; asrock: boolean; details: string }
 export interface Settings {
   language: Language; auto_scan: boolean;
-  theme: ThemeId; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
+  theme: ThemeId; right_side: boolean; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
   start_core_temp: boolean; check_updates: boolean; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
   warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number;
 }
@@ -173,6 +173,7 @@ export const api = {
   spaceEndings: (id: number) => invoke<Ending[] | null>("get_space_endings", { id }),
   spacePath: (dir: number, file: number | null) => invoke<string>("get_space_path", { dir, file }),
   showSpace: (dir: number, file: number | null) => invoke<void>("show_space", { dir, file }),
+  testLight: (id: string) => invoke<void>("test_light", { id }),
   findLights: () => invoke<void>("find_lights"),
   lights: () => invoke<LightStatus>("get_lights"),
   drawLight: (light: Light, lights: number, from: number, frames: number) => invoke<ArrayBuffer>("draw_light", { light, lights, from, frames }),

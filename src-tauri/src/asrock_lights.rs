@@ -1,7 +1,7 @@
 //! The USB lighting controller on newer ASRock motherboards (Polychrome RGB).
 //!
-//! It is told what to show and nothing else: its settings and its permanent memory are never written, so after the PC was
-//! off it shows what ASRock's own program saved.
+//! Its permanent memory is never written, so after the PC was off it shows what ASRock's own program saved. The one setting that
+//! can change is how many lights hang on the 3-pin outputs, and only when the user asks for it.
 use crate::board_lights::interfaces;
 use crate::effects::{Effect, Light, Rgb, rgb};
 use std::fs::{File, OpenOptions};
@@ -12,17 +12,19 @@ use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, GetOverlappedR
 use windows::Win32::System::Threading::CreateEventW;
 use windows::core::PCWSTR;
 
-const MODEL: &str = "vid_26ce&pid_01a2";
+const MODELS: [&str; 2] = ["vid_26ce&pid_01a2", "vid_26ce&pid_01a6"];
 const OVERLAPPED_FLAG: u32 = 0x4000_0000;
 /// An answer that takes longer isn't coming. Without a limit the lights of every other device would wait too.
 const PATIENCE_MS: u32 = 400;
 
 const SHOW: u8 = 0x10;
 const READ_SETTING: u8 = 0x14;
+const WRITE_SETTING: u8 = 0x15;
 const PRESENT: u8 = 1;
 const LIGHT_COUNTS: u8 = 2;
 const SWAPPED: u8 = 3;
 const NOT_THERE: u8 = 0x1E;
+const MOST_LIGHTS: u8 = 100;
 
 const ZONES: [(&str, &str); 8] = [
     ("RGB strip 1 (RGB1)", "The first 4-pin header, 12 V"),
@@ -49,6 +51,10 @@ pub struct Zone {
 pub struct Asrock {
     line: Line,
     pub zones: Vec<Zone>,
+    /// As the board had them. Eight outputs, in the order of ZONES.
+    counts: [u8; 8],
+    masks: [u8; 2],
+    stretched: bool,
 }
 
 impl Zone {
@@ -61,7 +67,7 @@ impl Zone {
     }
 
     /// The 3-pin outputs, where every light can have its own colour.
-    fn has_single_lights(self) -> bool {
+    pub fn has_single_lights(self) -> bool {
         matches!(self.number, 2 | 3 | 7)
     }
 
@@ -93,7 +99,7 @@ impl Zone {
 
 impl Asrock {
     pub fn open() -> Option<Self> {
-        interfaces().iter().filter(|p| p.to_ascii_lowercase().contains(MODEL)).find_map(|p| {
+        interfaces().iter().filter(|p| MODELS.iter().any(|m| p.to_ascii_lowercase().contains(m))).find_map(|p| {
             let file = OpenOptions::new().read(true).write(true).share_mode(3).custom_flags(OVERLAPPED_FLAG).open(p).ok()?;
             Self::ask(Box::new(move |m| talk(&file, m))).ok()
         })
@@ -111,7 +117,28 @@ impl Asrock {
             .filter(|&n| present >> n & 1 == 1 && counts[usize::from(n)] != NOT_THERE)
             .map(|number| Zone { number, red_first: swapped >> number & 1 == 1 })
             .collect();
-        if zones.is_empty() { Err("The ASRock lighting controller has no outputs".into()) } else { Ok(Self { line, zones }) }
+        if zones.is_empty() { Err("The ASRock lighting controller has no outputs".into()) } else { Ok(Self { line, zones, counts, masks: [present, swapped], stretched: false }) }
+    }
+
+    pub fn about(&self) -> String {
+        format!("ASRock outputs: lights {:?}, present {:#010b}, swapped {:#010b}, full length {}", self.counts, self.masks[0], self.masks[1], self.stretched)
+    }
+
+    /// A board whose 3-pin outputs are set to no lights sends them nothing. Forgotten when the PC loses power.
+    pub fn stretch(&mut self, on: bool) -> Result<(), String> {
+        if on == self.stretched {
+            return Ok(());
+        }
+        let mut counts = self.counts;
+        for z in self.zones.iter().filter(|z| on && z.has_single_lights()) {
+            counts[usize::from(z.number)] = MOST_LIGHTS;
+        }
+        let mut m = [0; 65];
+        (m[1], m[3]) = (WRITE_SETTING, LIGHT_COUNTS);
+        m[4..12].copy_from_slice(&counts);
+        (self.line)(&m)?;
+        self.stretched = on;
+        Ok(())
     }
 
     pub fn run(&mut self, zone: Zone, l: &Light) -> Result<(), String> {
@@ -204,6 +231,20 @@ mod tests {
         assert_eq!(sent[5][3..8], [2, 1, 2, 1, 3]);
         // 0x12 would save to the controller, 0x15 would change its settings.
         assert!(sent.iter().all(|m| m[1] == SHOW || m[1] == READ_SETTING));
+    }
+
+    #[test]
+    fn the_length_changes_only_when_asked_and_goes_back() {
+        let (mut b, sent) = board();
+        b.stretch(false).unwrap();
+        assert_eq!(sent.lock().unwrap().len(), 3);
+        for on in [true, true, false] {
+            b.stretch(on).unwrap();
+        }
+        let sent = sent.lock().unwrap();
+        assert_eq!(sent.len(), 5);
+        assert_eq!(sent[3][..13], [0, 0x15, 0, 2, 1, NOT_THERE, 100, 100, 6, NOT_THERE, 0, NOT_THERE, 0]);
+        assert_eq!(sent[4][4..12], [1, NOT_THERE, 80, 80, 6, NOT_THERE, 0, NOT_THERE]);
     }
 
     #[test]

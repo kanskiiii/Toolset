@@ -13,6 +13,8 @@ pub struct Settings {
     /// One of LANGUAGES. The page translates everything it shows.
     pub language: String,
     pub theme: String,
+    /// The sections and the window buttons stand on the right.
+    pub right_side: bool,
     /// The three light colours of the user's own theme, as #rrggbb.
     pub glows: [String; 3],
     pub lights: Lights,
@@ -47,6 +49,7 @@ impl Default for Settings {
         Self {
             language: "en".into(),
             theme: "dark".into(),
+            right_side: false,
             glows: ["#ff3d81", "#7a3cff", "#00b3ff"].map(Into::into),
             lights: Lights::default(),
             keep_lights: true,

@@ -510,6 +510,12 @@ fn find_lights(core: Shared) {
     core.lights.look();
 }
 
+/// Blinks one light for a few seconds, if the app controls them.
+#[tauri::command]
+fn test_light(core: Shared, id: String) {
+    core.lights.test(id);
+}
+
 #[tauri::command]
 fn get_lights(core: Shared) -> lights::Status {
     core.lights.status()
@@ -1134,6 +1140,7 @@ pub fn run() {
             show_space,
             find_lights,
             get_lights,
+            test_light,
             draw_light,
             save_settings,
             delete_history,

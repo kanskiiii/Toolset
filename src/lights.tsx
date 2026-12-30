@@ -1,4 +1,4 @@
-import { Dices, Lightbulb, Plus, Power, RefreshCw, RotateCw, X } from "lucide-react";
+import { Copy, Dices, Hand, Lightbulb, Plus, Power, RefreshCw, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, type Effect, type Light, type Lights, type LightStatus } from "./api";
 import type { PageProps } from "./pages";
@@ -69,7 +69,7 @@ function usePlay(light: Light, lights: number, playing: boolean, paint: (colors:
     const l: Light = JSON.parse(look), size = lights * 3;
     const frame = (s: Stretch, i: number) => latest.current(s.data.subarray(i * size, (i + 1) * size));
     const get = async (from: number, frames: number) => ({ from, data: new Uint8Array(await api.drawLight(l, lights, from, frames)) });
-    if (!playing || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!playing || l.effect === "steady" || l.effect === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       get(0, 1).then((s) => alive && frame(s, 0), () => {});
       return () => void (alive = false);
     }
@@ -225,7 +225,7 @@ function Controls({ light, single, change }: { light: Light; single: boolean; ch
       {now.id !== "off" && (
         <Pane title="Fine tuning">
           <div className="grid gap-x-10 gap-y-4 lg:grid-cols-2">
-            <div><p className="mb-1 text-ink-2">Brightness</p><Slider label="Brightness" value={light.brightness} min={5} max={100} unit="%" onChange={(brightness) => change({ brightness })} /></div>
+            <div><p className="mb-1 text-ink-2">Brightness</p><Slider label="Brightness" value={light.brightness} min={5} max={100} unit="%" onChange={(brightness) => change({ brightness })} /><p className="mt-1 text-[13px] text-ink-2">The lights rise to it over a few seconds, so the power supply never gets a sudden jump.</p></div>
             {now.speed && <div><p className="mb-1 text-ink-2">Speed</p><Slider label="Speed" value={light.speed} min={1} max={10} unit="of 10" onChange={(speed) => change({ speed })} /></div>}
             {spread && <div><p className="mb-1 text-ink-2">Pattern length</p><Slider label="Pattern length" value={light.length} min={2} max={60} unit="lights" onChange={(length) => change({ length })} /><p className="mt-1 text-[13px] text-ink-2">Set it to the number of lights in one fan, and the pattern closes into a full circle.</p></div>}
             {spread && <div><p className="mb-1 text-ink-2">Direction</p><div className="flex"><Segments label="Direction" value={light.reverse ? 1 : 0} options={[{ label: "Forwards", ms: 0 }, { label: "Backwards", ms: 1 }]} onChange={(v) => change({ reverse: v === 1 })} /></div></div>}
@@ -241,6 +241,7 @@ export function LightsPage({ cfg, save }: PageProps) {
   const [status, setStatus] = useState<LightStatus | null>(null);
   const [picked, setPicked] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const latest = useRef(mine), timer = useRef<ReturnType<typeof setTimeout>>(undefined), busy = useRef(false), again = useRef(false);
 
   useEffect(() => {
@@ -290,15 +291,31 @@ export function LightsPage({ cfg, save }: PageProps) {
         </div>
       </section>
 
+      <section className="pane case-button" aria-label="Lights not changing?">
+        <span className="tile shrink-0" style={{ width: 40, height: 40 }}><Hand size={21} aria-hidden /></span>
+        <div>
+          <h2 className="text-[16px] font-semibold">Lights not changing? Hold the LED button on your case for 5 seconds</h2>
+          <p className="mt-1 max-w-[90ch] text-ink-2">On many cases that hands the fans over to the motherboard, so the app can reach them. It only works if the fan hub has a cable to the motherboard's 3-pin lighting header.</p>
+        </div>
+      </section>
+
       <Pane title="Lights in this PC" side={<button className="button press flex items-center gap-2" onClick={() => api.findLights()}><RefreshCw size={15} aria-hidden />Look again</button>}>
         {devices.length > 0 && (
           <div className="space-y-3">
             <div className="flex"><Segments label="How the lights are set" value={mine.together ? 1 : 0} options={[{ label: "All the same", ms: 1 }, { label: "One by one", ms: 0 }]} onChange={(v) => set({ together: v === 1 })} /></div>
             <ul className="found">
               {devices.map((d) => {
-                const own = (!mine.together && mine.own[d.id]) || mine.light, kind = EFFECTS.find((e) => e.id === own.effect)!;
-                const inside = <><i style={{ background: kind.color ? painted(colorsOf(own)) : kind.id === "off" ? "#000" : "linear-gradient(100deg, #ff1e1e, #ffc400, #19e36b, #00c8ff, #7a3cff)" }} aria-hidden /><span className="min-w-0"><span className="block font-medium">{d.name}</span><span className="block text-[12px] text-ink-2">{d.about}</span></span><span className="ml-auto text-right text-[12px] text-ink-2">{d.ready ? kind.name : "Waiting"}</span></>;
-                return <li key={d.id}>{mine.together ? <div className="place">{inside}</div> : <button className="place press" aria-pressed={d === device} onClick={() => setPicked(d.id)}>{inside}</button>}</li>;
+                const own = (!mine.together && mine.own[d.id]) || mine.light, own_kind = EFFECTS.find((e) => e.id === own.effect)!;
+                // A pattern can't move on a single light, so there it stands still or drifts.
+                const alone = d.calm && (mine.together || !mine.own[d.id]) && GROUPS[1].effects.includes(own_kind);
+                const kind = alone ? EFFECTS.find((e) => e.id === (own_kind.id === "rainbow" ? "cycle" : "steady"))! : own_kind;
+                const inside = <><i style={{ background: kind.color ? painted(alone ? [own.color] : colorsOf(own)) : kind.id === "off" ? "#000" : "linear-gradient(100deg, #ff1e1e, #ffc400, #19e36b, #00c8ff, #7a3cff)" }} aria-hidden /><span className="min-w-0"><span className="block font-medium">{d.name}</span><span className="block text-[12px] text-ink-2">{d.about}</span></span><span className="ml-auto text-right text-[12px] text-ink-2">{d.ready ? kind.name : "Waiting"}</span></>;
+                return (
+                  <li key={d.id} className="flex items-stretch gap-2">
+                    {mine.together ? <div className="place">{inside}</div> : <button className="place press" aria-pressed={d === device} onClick={() => setPicked(d.id)}>{inside}</button>}
+                    {mine.on && <button className="button press" aria-label={`Test ${d.name}`} title="Blinks white for a few seconds" onClick={() => api.testLight(d.id)}>Test</button>}
+                  </li>
+                );
               })}
             </ul>
             {waiting.length > 0 && <p className="text-ink-2">Windows gives {waiting.map((d) => d.name).join(", ")} to another program right now. It comes back when this window is in front.</p>}
@@ -308,10 +325,15 @@ export function LightsPage({ cfg, save }: PageProps) {
         <details className="more mt-3" open={nothing || undefined}>
           <summary>A light is missing or doesn't react</summary>
           <div className="max-w-[72ch] space-y-2 pt-3 text-ink-2">
+            {mine.on && devices.length > 0 && <p><b className="text-ink">Find out what listens.</b> Press Test beside each light above. It should blink white for six seconds. If none of your fans blink, they aren't connected to the motherboard's lighting header, or their hub isn't handing them over.</p>}
+            {status?.asrock && <Toggle label="My fans stay dark" hint="Some ASRock boards are set to no lights on the 3-pin headers, so nothing reaches the fans. This tells the board to use the full length. It is forgotten when the PC loses power, and the app sets it again." value={mine.full_strips} save={async (full_strips) => { set({ full_strips }); return null; }} />}
+            {!!status?.others.length && <p><b className="text-ink">Also in this PC.</b> There are parts from {status.others.join(", ")} here. If they have lights, OpenRGB can reach them, as described below.</p>}
             <p><b className="text-ink">Which PCs work.</b> Every maker does lighting in its own way. The app reaches Gigabyte motherboards and newer ASRock ones by itself{status?.board ? ` (here: ${status.board})` : ""}, and any case light that supports Windows Dynamic Lighting.</p>
             <p><b className="text-ink">Asus, MSI, older ASRock, Corsair, NZXT and others.</b> Install the free program OpenRGB, open it and press Start Server in its SDK Server tab. Everything OpenRGB finds inside the PC then shows up here. The app talks to it on this PC only.{status?.openrgb ? " OpenRGB is connected." : ""}</p>
-            <p><b className="text-ink">Fans with a hub or a case button.</b> Hold the button for about five seconds. On many cases that hands the lights to the motherboard, as long as the hub has a cable to its 3-pin lighting header.</p>
             <p><b className="text-ink">Before you plug anything in.</b> Turn the PC off at the wall. A 3-pin 5 V plug goes only into a 3-pin header. The 4-pin one has 12 V, which would destroy those lights.</p>
+            <p><b className="text-ink">Still nothing?</b> Copy these details and send them to whoever helps you. They hold the names of your board and its lighting parts, and nothing about you.</p>
+            <pre className="selectable whitespace-pre-wrap rounded-xl p-3 text-[12px]" style={{ background: "var(--well)" }} translate="no">{status?.details}</pre>
+            <button className="button press flex items-center gap-2" onClick={() => void navigator.clipboard.writeText(status?.details ?? "").then(() => setCopied(true), () => setCopied(false))}><Copy size={15} aria-hidden />{copied ? "Copied" : "Copy the details"}</button>
           </div>
         </details>
       </Pane>

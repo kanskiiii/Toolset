@@ -14,13 +14,12 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 ![The overview: power, temperatures, load and drives at a glance](docs/pictures/overview.jpg)
 
-## What is new in 0.4.0
+## What is new in 0.5.0
 
-- **English, Polish and Russian**, for every page and for reports. Choose in Settings, General.
-- **Devices scans by itself** when you open the page and keeps the list fresh while you look at it.
-- **Updates show up sooner**: the app looks for them every few hours.
-
-![The overview in English, Polish and Russian](docs/pictures/languages.jpg)
+- **Tabs on the left or on the right**, together with the window buttons. Choose in Settings, Appearance.
+- **Test each light**, with help on the page when lights don't react.
+- **Brightness rises gently** instead of jumping, and a single light stays steady while the fans spin.
+- **Less work for your PC** on the world map and on Lighting.
 
 Everything that changed, version by version, is in the [changelog](CHANGELOG.md).
 
@@ -64,6 +63,8 @@ Live temperatures, load, clocks and memory, with the real name and model of each
 
 The app speaks English, Polish and Russian. The setup window is in English. There are eight themes, and you can make your own.
 
+![The overview in English, Polish and Russian](docs/pictures/languages.jpg)
+
 ![Eight themes and one of your own](docs/pictures/themes.jpg)
 
 ## Installing
@@ -80,7 +81,7 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 
 - Made for and tested on one Windows 11 PC. Other PCs may show less. Tell me in [Issues](https://github.com/kanskiiii/Toolset/issues).
 - **Graphics cards:** NVIDIA, AMD and Intel. Power is read on NVIDIA and AMD cards. AMD and Intel support is new and hasn't been tried on real cards yet.
-- **Lights:** Gigabyte boards with an ITE lighting controller are reached directly. So are newer ASRock boards with Polychrome RGB over USB, which is new and hasn't been tried on a real one yet. Other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which hasn't been tried on real hardware yet.
+- **Lights:** Gigabyte boards with an ITE lighting controller are reached directly. So are newer ASRock boards with Polychrome RGB over USB, which is experimental: on the one real board tried so far, the lights didn't react yet. Other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which hasn't been tried on real hardware yet.
 - **Not available:** fan speeds, and motherboard and drive power. Windows offers no reading for them without a kernel driver, or at all.
 
 ## What the numbers mean

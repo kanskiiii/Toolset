@@ -17,6 +17,13 @@ use windows::Devices::Lights::{LampArray, LampArrayKind};
 use windows::UI::Color;
 
 pub const FPS: f64 = 25.0;
+/// Percent of brightness per second. All the fans going from dark to full at once is a jump in power that a PC may not survive.
+// shortcut: flashing effects and brighter colours still jump, limit the colours themselves if that ever causes trouble.
+const RISE: f64 = 40.0;
+
+fn rise(level: f64, target: f64, secs: f64) -> f64 {
+    target.min(level + RISE * secs)
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -30,6 +37,8 @@ pub struct Lights {
     pub light: Light,
     /// By the id of the device. One that isn't here follows `light`.
     pub own: BTreeMap<String, Light>,
+    /// Tell an ASRock board that its 3-pin outputs are as long as they can be. Some boards think nothing is plugged in.
+    pub full_strips: bool,
 }
 
 fn one_or_old<'de, D: Deserializer<'de>>(d: D) -> Result<Light, D::Error> {
@@ -46,7 +55,7 @@ fn one_or_old<'de, D: Deserializer<'de>>(d: D) -> Result<Light, D::Error> {
 
 impl Default for Lights {
     fn default() -> Self {
-        Self { on: false, together: true, light: Light::default(), own: BTreeMap::new() }
+        Self { on: false, together: true, light: Light::default(), own: BTreeMap::new(), full_strips: false }
     }
 }
 
@@ -58,8 +67,8 @@ impl Lights {
         std::iter::once(&self.light).chain(self.own.values()).try_for_each(Light::validate)
     }
 
-    fn of(&self, device: &str) -> &Light {
-        self.own.get(device).filter(|_| !self.together).unwrap_or(&self.light)
+    fn own(&self, device: &str) -> Option<&Light> {
+        self.own.get(device).filter(|_| !self.together)
     }
 }
 
@@ -77,6 +86,8 @@ pub struct Found {
     lights: usize,
     /// "board", "windows" or "openrgb"
     through: &'static str,
+    /// One colour for all of it, so it stays calm while a pattern moves around the fans.
+    calm: bool,
     /// Windows gives its lights to one app at a time, usually the one in front.
     ready: bool,
 }
@@ -89,6 +100,12 @@ pub struct Status {
     board: Option<String>,
     openrgb: bool,
     problem: Option<String>,
+    /// Makers with lighting parts in this PC that only OpenRGB can reach.
+    others: Vec<&'static str>,
+    /// An ASRock board, where the length of the 3-pin outputs can be set.
+    asrock: bool,
+    /// For someone who helps. No serial numbers.
+    details: String,
 }
 
 enum Way {
@@ -107,6 +124,29 @@ impl Way {
             _ => false,
         }
     }
+
+    fn calm(&self, lights: usize) -> bool {
+        match self {
+            Way::Board(port) => matches!(port, Port::Whole(_)),
+            Way::Asrock(zone) => !zone.has_single_lights(),
+            _ => lights == 1,
+        }
+    }
+}
+
+/// A pattern that goes around the fans would only make a single light flash.
+fn calmed(l: &Light) -> Light {
+    let effect = match l.effect {
+        Effect::Rainbow => Effect::Cycle,
+        Effect::Spin | Effect::Flow | Effect::Waves | Effect::Comet | Effect::Chase | Effect::Wipe | Effect::Twinkle | Effect::Fire => Effect::Steady,
+        _ => return l.clone(),
+    };
+    Light { effect, more: vec![], ..l.clone() }
+}
+
+/// White and easy to spot, but not bright.
+fn test_light() -> Light {
+    Light { effect: Effect::Flashing, color: "#ffffff".into(), brightness: 40, speed: 10, ..Default::default() }
 }
 
 #[derive(PartialEq)]
@@ -120,6 +160,20 @@ struct Device {
     found: Found,
     way: Way,
     shown: Option<Shown>,
+    /// The brightness it has reached on its way up.
+    level: f64,
+}
+
+impl Device {
+    /// What it should do in the end.
+    fn wish(&self, want: &Lights, test: Option<&str>) -> Light {
+        match want.own(&self.found.id) {
+            _ if test == Some(&self.found.id) => test_light(),
+            Some(own) => own.clone(),
+            None if self.found.calm => calmed(&want.light),
+            None => want.light.clone(),
+        }
+    }
 }
 
 /// Everything that can light up. Lives on the engine's thread.
@@ -129,6 +183,9 @@ struct Rig {
     asrock: Option<Asrock>,
     openrgb: Option<OpenRgb>,
     devices: Vec<Device>,
+    shown_at: Option<Instant>,
+    /// Some light is still on its way to its brightness.
+    rising: bool,
 }
 
 impl Rig {
@@ -183,8 +240,8 @@ impl Rig {
 
     fn add(&mut self, id: String, name: &str, about: &str, lights: usize, through: &'static str, way: Way) {
         if lights > 0 {
-            let found = Found { id, name: name.into(), about: about.into(), lights, through, ready: true };
-            self.devices.push(Device { found, way, shown: None });
+            let found = Found { id, name: name.into(), about: about.into(), lights, through, calm: way.calm(lights), ready: true };
+            self.devices.push(Device { found, way, shown: None, level: 0.0 });
         }
     }
 
@@ -194,9 +251,15 @@ impl Rig {
     }
 
     /// Sends only what changed since the last time.
-    fn show(&mut self, want: &Lights, secs: f64, pc: Pc) -> Result<(), String> {
+    fn show(&mut self, want: &Lights, test: Option<&str>, secs: f64, pc: Pc) -> Result<(), String> {
+        if let Some(board) = self.asrock.as_mut() {
+            board.stretch(want.full_strips)?;
+        }
+        // After a rest it goes on from where it was instead of catching up.
+        let step = self.shown_at.replace(Instant::now()).map_or(0.0, |t| t.elapsed().as_secs_f64().min(0.12));
+        self.rising = false;
         for d in &mut self.devices {
-            let light = want.of(&d.found.id);
+            let mut light = d.wish(want, test);
             if let Way::Windows(array) = &d.way {
                 d.found.ready = array.IsAvailable().unwrap_or(false);
                 if !d.found.ready {
@@ -204,6 +267,11 @@ impl Rig {
                     continue;
                 }
             }
+            let target = if light.effect == Effect::Off { 0.0 } else { f64::from(light.brightness) };
+            d.level = rise(d.level, target, step);
+            self.rising |= d.level < target;
+            light.brightness = d.level.round() as u8;
+            let light = &light;
             let next = match d.way {
                 _ if d.way.alone(light) => Shown::Own(light.clone()),
                 _ => Shown::Colors(render(light, d.found.lights, secs, pc)),
@@ -246,7 +314,7 @@ impl Rig {
         let mut calm = want.clone();
         calm.light = resting(&want.light);
         calm.own.values_mut().for_each(|l| *l = resting(l));
-        let _ = self.show(&calm, 0.0, Pc::default());
+        let _ = self.show(&calm, None, 0.0, Pc::default());
     }
 }
 
@@ -282,6 +350,8 @@ struct Orders {
     want: Lights,
     pc: Pc,
     look: bool,
+    /// Which light is being tried out, and until when.
+    test: Option<(String, Instant)>,
     restart: bool,
     quit: bool,
     news: bool,
@@ -323,6 +393,11 @@ impl Engine {
         self.tell(|o| o.look = true);
     }
 
+    /// Blinks one light for a few seconds, so the user sees which one it is and whether it listens.
+    pub fn test(&self, device: String) {
+        self.tell(|o| o.test = Some((device, Instant::now() + Duration::from_secs(6))));
+    }
+
     pub fn status(&self) -> Status {
         self.orders().status.clone()
     }
@@ -354,13 +429,16 @@ impl Engine {
         let mut rig = Rig::default();
         let (mut looked, mut lit) = (false, false);
         let mut retry: Option<Instant> = None;
+        let mut others = vec![];
+        let mut parts = String::new();
         let mut heard = Instant::now();
         let mut next = Instant::now();
         loop {
-            let (want, pc, look, restart, quit) = {
+            let (want, pc, test, look, restart, quit) = {
                 let mut o = self.orders();
                 o.news = false;
-                (o.want.clone(), o.pc, std::mem::take(&mut o.look), std::mem::take(&mut o.restart), o.quit)
+                o.test = o.test.take().filter(|t| t.1 > Instant::now());
+                (o.want.clone(), o.pc, o.test.clone().map(|t| t.0), std::mem::take(&mut o.look), std::mem::take(&mut o.restart), o.quit)
             };
             if quit || (lit && !want.on) {
                 if lit {
@@ -377,6 +455,7 @@ impl Engine {
             }
             if look || ((want.on || looked) && (!looked || restart || retrying)) {
                 rig.look(model.as_deref());
+                (others, parts) = usb_parts(&board_lights::interfaces());
                 looked = true;
             }
             if heard.elapsed() > Duration::from_secs(1) {
@@ -389,21 +468,23 @@ impl Engine {
 
             let mut problem = None;
             if want.on && retry.is_none() {
-                problem = rig.show(&want, clock(), pc).err();
+                problem = rig.show(&want, test.as_deref(), clock(), pc).err();
                 if problem.is_some() {
                     retry = Some(Instant::now() + Duration::from_secs(3));
                 }
             }
             lit = want.on;
-            let used = || rig.devices.iter().map(|d| (d, want.of(&d.found.id)));
-            let busy = want.on && used().any(|(d, l)| l.moves() && !d.way.alone(l));
+            let used = || rig.devices.iter().map(|d| (d, d.wish(&want, test.as_deref())));
+            let busy = want.on && used().any(|(d, l)| l.moves() && !d.way.alone(&l));
             let pace = if !want.on || rig.devices.is_empty() {
                 None
             } else if retry.is_some() {
                 Some(3.0)
-            } else if used().any(|(d, l)| d.found.ready && l.moves() && !follows(l) && !d.way.alone(l)) {
+            } else if used().any(|(d, l)| d.found.ready && l.moves() && !follows(&l) && !d.way.alone(&l)) {
                 Some(1.0 / FPS)
-            } else if used().any(|(d, l)| follows(l) || d.found.through == "windows") || rig.openrgb.is_some() {
+            } else if rig.rising || test.is_some() {
+                Some(0.1)
+            } else if used().any(|(d, l)| follows(&l) || d.found.through == "windows") || rig.openrgb.is_some() {
                 Some(1.0)
             } else {
                 None
@@ -419,6 +500,14 @@ impl Engine {
                 board: rig.board.as_ref().map(Board::name).or_else(|| rig.asrock.as_ref().map(|_| "ASRock Polychrome".into())),
                 openrgb: rig.openrgb.is_some(),
                 problem,
+                others: others.clone(),
+                asrock: rig.asrock.is_some(),
+                details: format!(
+                    "Board: {}\nUSB lighting parts: {parts}\n{}Lights: {}",
+                    model.as_deref().unwrap_or("unknown"),
+                    rig.asrock.as_ref().map(|a| a.about() + "\n").unwrap_or_default(),
+                    rig.devices.iter().map(|d| format!("{} ({})", d.found.name, d.found.through)).collect::<Vec<_>>().join(", "),
+                ),
             };
             match pace {
                 Some(secs) => {
@@ -431,6 +520,26 @@ impl Engine {
             }
         }
     }
+}
+
+/// Makers whose lighting only OpenRGB reaches, and every lighting part's numbers. The rest of the name can hold a serial number.
+fn usb_parts(names: &[String]) -> (Vec<&'static str>, String) {
+    const MAKERS: [(&str, &str); 10] = [
+        ("048d", ""), ("26ce", ""), ("0b05", "Asus"), ("0db0", "MSI"), ("1462", "MSI"), ("1b1c", "Corsair"), ("1e71", "NZXT"), ("0cf2", "Lian Li"), ("2516", "Cooler Master"), ("264a", "Thermaltake"),
+    ];
+    let mut parts: Vec<(&str, String)> = names
+        .iter()
+        .filter_map(|n| {
+            let n = n.to_ascii_lowercase();
+            let part = n.get(n.find("vid_")?..)?.get(..17)?.to_string();
+            MAKERS.iter().find(|(id, _)| part[4..].starts_with(id)).map(|m| (m.1, part))
+        })
+        .collect();
+    parts.sort();
+    parts.dedup();
+    let mut makers: Vec<_> = parts.iter().map(|p| p.0).filter(|m| !m.is_empty()).collect();
+    makers.dedup();
+    (makers, if parts.is_empty() { "none".into() } else { parts.into_iter().map(|p| p.1).collect::<Vec<_>>().join(", ") })
 }
 
 fn follows(l: &Light) -> bool {
@@ -458,9 +567,9 @@ mod tests {
     fn a_device_follows_the_common_light_until_it_has_its_own() {
         let mut l = Lights { together: false, ..Default::default() };
         l.own.insert("board:1".into(), Light { effect: Effect::Fire, ..Default::default() });
-        assert_eq!((l.of("board:0").effect, l.of("board:1").effect), (Effect::Steady, Effect::Fire));
+        assert_eq!((l.own("board:0"), l.own("board:1").map(|l| l.effect)), (None, Some(Effect::Fire)));
         l.together = true;
-        assert_eq!(l.of("board:1").effect, Effect::Steady);
+        assert_eq!(l.own("board:1"), None);
         l.own.insert("x".into(), Light { speed: 0, ..Default::default() });
         assert!(l.validate().is_err());
     }
@@ -473,6 +582,45 @@ mod tests {
         // A mix that stands still can stay as it is.
         let mix = Light { more: vec!["#00ff00".into()], ..Default::default() };
         assert_eq!(resting(&mix), mix);
+    }
+
+    #[test]
+    fn brightness_rises_gently_and_falls_at_once() {
+        let mut level = 5.0;
+        let mut steps = 0;
+        while level < 100.0 {
+            let next = rise(level, 100.0, 0.1);
+            assert!(next - level <= 4.001);
+            (level, steps) = (next, steps + 1);
+        }
+        assert!((20..30).contains(&steps), "{steps}");
+        assert_eq!((level, rise(level, 20.0, 0.1)), (100.0, 20.0));
+    }
+
+    #[test]
+    fn a_single_light_stays_calm_unless_it_was_given_the_pattern_itself() {
+        let device = |way: Way, lights| {
+            let mut rig = Rig::default();
+            rig.add("x".into(), "", "", lights, "board", way);
+            rig.devices.remove(0)
+        };
+        let (one, fans) = (device(Way::Board(Port::Whole(&[3])), 1), device(Way::Board(Port::Strip(0)), STRIP));
+        let mut want = Lights { light: Light { effect: Effect::Spin, more: vec!["#00ff00".into()], ..Default::default() }, ..Default::default() };
+        assert_eq!((one.wish(&want, None).effect, fans.wish(&want, None).effect), (Effect::Steady, Effect::Spin));
+        assert!(built_in(&one.wish(&want, None)));
+        want.light.effect = Effect::Breathing;
+        assert_eq!(one.wish(&want, None), want.light);
+        want.together = false;
+        want.own.insert("x".into(), Light { effect: Effect::Fire, ..Default::default() });
+        assert_eq!(one.wish(&want, None).effect, Effect::Fire);
+        assert_eq!((one.wish(&want, Some("x")), one.wish(&want, Some("y")).effect), (test_light(), Effect::Fire));
+    }
+
+    #[test]
+    fn only_numbers_of_lighting_parts_are_told() {
+        let names = [r"\\?\HID#VID_26CE&PID_01A2#7&SECRET&0", r"\\?\HID#VID_1462&PID_7D25#SERIAL", r"\\?\HID#VID_1462&PID_7D25&Col02#SERIAL", r"\\?\HID#VID_046D&PID_0AAA#x", "vid_"].map(String::from);
+        assert_eq!(usb_parts(&names), (vec!["MSI"], "vid_26ce&pid_01a2, vid_1462&pid_7d25".into()));
+        assert_eq!(usb_parts(&[]), (vec![], "none".into()));
     }
 
     #[test]

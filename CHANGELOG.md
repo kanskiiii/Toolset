@@ -1,5 +1,21 @@
 # What is new
 
+## 0.5.0
+
+**New**
+- **Tabs and window buttons on the right**, if you prefer them there. Choose in Settings, Appearance
+- **A Test button for each light**, so you can see which one the app reaches. It blinks white for six seconds
+- A clear note on the Lighting page: if your lights don't change, hold the LED button on the case for 5 seconds
+- **A switch for ASRock boards when fans stay dark**, and lighting details you can copy into a report. ASRock is still experimental: on the one real board tried so far, the lights didn't react yet
+- A glass outline that glides along the tabs as you move over them
+
+**Better**
+- **Brightness rises gently**, over about two and a half seconds, instead of jumping. A sudden jump to full brightness can be hard on a weak power supply. Flashing effects still change at once
+- The world map needs about half the processor time or less, and Lighting far less with a steady colour
+
+**Fixed**
+- A single light, like the one on the motherboard, stays steady instead of flashing when the fans spin
+
 ## 0.4.0
 
 **New**

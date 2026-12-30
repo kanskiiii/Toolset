@@ -412,7 +412,7 @@ export function MapPage({ cfg, save }: PageProps) {
           <thead className="text-left text-[13px] text-ink-3"><tr><th className="pb-2 font-normal">Place, estimated</th><th className="pb-2 font-normal">Server</th><th className="pb-2 font-normal">App</th><th className="pb-2 font-normal">Kind</th><th className="w-20 pb-2 text-right font-normal">Received</th><th className="w-20 pb-2 text-right font-normal">Sent</th></tr></thead>
           <tbody>
             {rows.slice(0, all ? 300 : 12).map((l) => (
-              <tr key={`${l.name} ${l.path} ${l.ip} ${l.kind}`} className="row border-t border-edge align-top">
+              <tr key={`${l.name} ${l.path} ${l.ip} ${l.kind}`} className="row live border-t border-edge align-top">
                 <td className="max-w-0 py-2 pr-3" style={{ width: "24%" }}>{l.place?.lat != null ? <button className="flex w-full items-center gap-2.5 text-left hover:underline" onClick={() => setPicked({ spot: `${l.place!.lat} ${l.place!.lon}` })}><Flag code={l.place.code} /><span className="truncate">{cityName(l.place)}</span></button> : <span className="flex items-center gap-2.5"><Flag code={l.place?.code} />{countryName(l.place)}</span>}</td>
                 <td className="max-w-0 py-2 pr-3" style={{ width: "34%" }}><p className="truncate" title={l.host ?? l.ip}>{l.host ?? l.ip}</p><p className="truncate text-[13px] text-ink-3" title={l.place?.org ?? ""}>{[l.host && l.ip, l.place?.org].filter(Boolean).join(", ")}</p></td>
                 <td className="max-w-0 py-2 pr-3" style={{ width: "20%" }} title={l.path ?? l.name}><span className="flex items-center gap-2.5"><AppMark name={l.name} /><span className="truncate">{l.name}</span></span></td>

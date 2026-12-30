@@ -237,8 +237,33 @@ export function Bars({ rows, tone, empty }: { rows: { name: string; note?: strin
   );
 }
 
+/**
+ * An outline of glass that glides to the button under the pointer. Only its place changes, which the graphics card does alone.
+ * The row needs a position of its own, and the outline comes last in it.
+ */
+export function useGlass(buttons: string) {
+  const glass = useRef<HTMLSpanElement>(null);
+  const over = (e: React.SyntheticEvent) => {
+    const g = glass.current, b = (e.target as Element).closest<HTMLElement>(buttons);
+    if (!g || !b || b.offsetParent !== g.offsetParent) return;
+    // It appears where the pointer is, and glides only from there on.
+    if (!g.dataset.on) g.style.transition = "opacity 0.2s";
+    g.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+    g.style.width = `${b.offsetWidth}px`;
+    g.style.height = `${b.offsetHeight}px`;
+    if (!g.dataset.on) {
+      void g.offsetWidth;
+      g.style.transition = "";
+      g.dataset.on = "1";
+    }
+  };
+  const out = () => void delete glass.current?.dataset.on;
+  return { row: { onPointerOver: over, onPointerLeave: out }, glass: <span ref={glass} className="glass" aria-hidden /> };
+}
+
 export interface TabItem<T> { id: T; name: string; icon: LucideIcon; tone: string; live: string }
 export function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: TabItem<T>[]; value: T; onChange: (t: T) => void }) {
+  const { row, glass } = useGlass(".part-tab");
   const move = (e: React.KeyboardEvent) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -247,7 +272,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: { label
     document.getElementById(`tab-${next}`)?.focus();
   };
   return (
-    <div className="pane grid gap-1 p-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} role="tablist" aria-label={label} onKeyDown={move}>
+    <div className="pane relative grid gap-1 p-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} role="tablist" aria-label={label} onKeyDown={move} {...row}>
       {tabs.map(({ id, name, icon: Icon, tone, live }) => (
         <button key={id} id={`tab-${id}`} role="tab" aria-selected={value === id} aria-controls="part" tabIndex={value === id ? 0 : -1} className="part-tab press" onClick={() => onChange(id)}>
           {value === id && <motion.span layoutId={`tabs-${label}`} className="absolute inset-0 rounded-2xl" style={{ background: `color-mix(in srgb, ${tone} 34%, var(--pane-raised))`, boxShadow: "inset 0 1px 0 var(--shine), inset 0 0 0 1px var(--edge)" }} transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
@@ -255,6 +280,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: { label
           <span className="relative font-medium">{name}</span><span className="relative max-w-full truncate text-[12px] tabular-nums">{live}</span>
         </button>
       ))}
+      {glass}
     </div>
   );
 }

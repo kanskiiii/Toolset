@@ -5,6 +5,7 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useState, type Compon
 import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snapshot } from "./api";
 import { Hardware, Overview, Power, SettingsPage, type PageId, type PageProps } from "./pages";
 import { speak, spoken } from "./lang";
+import { useGlass } from "./ui";
 import { wear } from "./themes";
 
 /** A page's code is read when the pointer reaches its name, so the app opens without the maps and lists. */
@@ -82,6 +83,11 @@ export function App() {
     if (cfg) wear(cfg.theme, cfg.glows);
   }, [cfg?.theme, String(cfg?.glows)]);
 
+  // Remembered here too, so the window opens the right way round before the settings are read.
+  const right = cfg?.right_side ?? localStorage.getItem("side") === "right";
+  useEffect(() => localStorage.setItem("side", right ? "right" : "left"), [right]);
+  const { row, glass } = useGlass("button");
+
   const [language, setLanguage] = useState(spoken);
   useEffect(() => {
     if (!cfg || cfg.language === spoken()) return;
@@ -139,10 +145,10 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <motion.div key={language} data-page={page} className="aurora flex h-full" initial={{ opacity: 0, scale: 0.985 }} animate={closing ? { opacity: 0, scale: 0.97 } : { opacity: 1, scale: 1 }} transition={{ duration: closing ? 0.12 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
-        <aside data-tauri-drag-region className="flex w-56 shrink-0 flex-col border-r border-edge px-3 pb-4 pt-[18px]">
+      <motion.div key={language} data-page={page} data-side={right ? "right" : "left"} className={`aurora flex h-full ${right ? "flex-row-reverse" : ""}`} initial={{ opacity: 0, scale: 0.985 }} animate={closing ? { opacity: 0, scale: 0.97 } : { opacity: 1, scale: 1 }} transition={{ duration: closing ? 0.12 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
+        <aside data-tauri-drag-region className={`side flex w-56 shrink-0 flex-col border-edge px-3 pb-4 pt-[18px] ${right ? "border-l" : "border-r"}`}>
           <div data-tauri-drag-region className="mb-6 px-2"><WindowControls onClose={close} /></div>
-          <nav aria-label="Sections" className="arrive -mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pt-1">
+          <nav aria-label="Sections" className="arrive relative -mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pt-1" {...row}>
             {PAGES.map(({ id, name, icon: Icon, tone, group, live, ready }) => (
               <Fragment key={id}>
               {group && <p className="px-2.5 pb-1 pt-3 text-[12px] text-ink-2">{group}</p>}
@@ -154,6 +160,7 @@ export function App() {
               </button>
               </Fragment>
             ))}
+            {glass}
           </nav>
           {cfg?.check_updates && <Update />}
           <p data-tauri-drag-region className="px-3 pt-3 font-display text-[15px] font-semibold">Ultimate Toolset</p>
