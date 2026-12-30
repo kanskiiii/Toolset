@@ -11,7 +11,7 @@ import { Chart, Fact, Meter, Pane, PowerRail, Ring, Rolling, Segments, Tabs, Tag
 import { LANGUAGES, fixed, locale } from "./lang";
 
 export interface PageProps { s: Snapshot; inv: Inventory | null; cfg: Settings; save: (change: Partial<Settings>) => Promise<string | null>; go: (page: PageId, part?: string) => void; /** The tab to open on. */ part?: string }
-export type PageId = "overview" | "hardware" | "power" | "devices" | "traffic" | "packets" | "ports" | "map" | "world" | "news" | "crypto" | "security" | "diagnostics" | "space" | "programs" | "bill" | "lights" | "screen" | "bench" | "reports" | "settings";
+export type PageId = "overview" | "hardware" | "power" | "devices" | "traffic" | "packets" | "ports" | "map" | "world" | "news" | "attacks" | "crypto" | "security" | "diagnostics" | "space" | "programs" | "bill" | "lights" | "screen" | "bench" | "reports" | "settings";
 
 const used = (v: { total: number; free: number }) => (v.total ? ((v.total - v.free) / v.total) * 100 : 0);
 
@@ -495,6 +495,7 @@ export function SettingsPage({ s, cfg, save, part }: PageProps) {
         <Autostart />
         <Toggle label="Start Core Temp with the app" hint="It measures the CPU temperature. It runs out of sight and closes with the app." value={cfg.start_core_temp} save={(start_core_temp) => save({ start_core_temp })} />
         <Toggle label="Scan the home network by itself" hint="When you open Devices, and every two minutes while it stays open. Turn it off on a network that isn't yours." value={cfg.auto_scan} save={(auto_scan) => save({ auto_scan })} />
+        <Toggle label="Load the news by itself" hint="After the start and every hour, so AI news and Hacks and leaks are ready when you open them. The news sites see your IP address. Turned off, they are asked only while one of those pages is open." value={cfg.auto_news} save={(auto_news) => save({ auto_news })} />
         <Updates value={cfg.check_updates} save={(check_updates) => save({ check_updates })} />
       </Pane>}
       {tab === "power" && <><Pane title="Electricity">

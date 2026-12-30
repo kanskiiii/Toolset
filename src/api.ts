@@ -160,7 +160,8 @@ export type Reach = "common" | "first1024" | "all";
 export interface PortView { running: boolean; stopped: boolean; done: number; total: number; hosts: { address: string; ms: number | null; guess: string | null; open: { port: number; service: string | null; says: string | null; note: string | null }[] }[] }
 /** `silent` are the sites that didn't answer. */
 export interface Story { site: string; title: string; about: string; link: string; at: number }
-export interface News { at: number; stories: Story[]; silent: string[] }
+export interface Leak { name: string; accounts: number; what: string[]; happened: string; link: string; at: number }
+export interface News { at: number; stories: Story[]; leaks: Leak[]; silent: string[]; busy: boolean }
 export interface Priced<T> { at: number; data: T; problem: string | null }
 /** Changes are in percent. `best` is the highest price ever, `most` how many there can be. */
 export interface Coin {
@@ -174,7 +175,7 @@ export interface ScreenState { config: ScreenConfig; outputs: ScreenOutput[]; /*
 /** `version` changes with the design, which is only sent when the page has an older one. */
 export interface ScreenView { version: number; design: string; own: Design | null; turn: number; width: number; height: number; format: "jpeg" | "rgb565" | "rows" | "bgr" | null; /** How many bytes a JPEG may have. */ most: number; values: Values }
 export interface Settings {
-  language: Language; auto_scan: boolean;
+  language: Language; auto_scan: boolean; auto_news: boolean;
   theme: ThemeId; right_side: boolean; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
   start_core_temp: boolean; check_updates: boolean; coins: string[]; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
   warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number; warn_sound: boolean;
@@ -244,7 +245,7 @@ export const api = {
   startPorts: (addresses: string[], reach: Reach) => invoke<void>("start_ports", { addresses, reach }),
   stopPorts: () => invoke<void>("stop_ports"),
   ports: () => invoke<PortView>("get_ports"),
-  news: () => invoke<News>("get_news"),
+  news: (attacks: boolean) => invoke<News>("get_news", { attacks }),
   openStory: (link: string) => invoke<void>("open_story", { link }),
   coins: (page: number) => invoke<Priced<Coin[]>>("get_coins", { page }),
   coinsOf: (ids: string[]) => invoke<Priced<Coin[]>>("get_coins_of", { ids }),

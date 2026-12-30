@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, Satellite, Minus, MonitorDot, Network, Newspaper, Plus, Radar, ScanSearch, ReceiptText, Settings2, Shield, TriangleAlert, X, Zap } from "lucide-react";
+import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, Satellite, Minus, MonitorDot, Network, Newspaper, Plus, Radar, ScanSearch, ReceiptText, Settings2, Shield, ShieldAlert, TriangleAlert, X, Zap } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snapshot } from "./api";
@@ -35,6 +35,7 @@ const PAGES: { id: PageId; name: string; icon: typeof Cpu; tone: string; view: C
   { id: "bench", name: "Test bench", icon: FlaskConical, tone: "#6a5af0", ...later(() => import("./bench").then((m) => m.BenchPage)) },
   { id: "world", name: "OpenWorld", icon: Satellite, tone: "#b8860b", ...later(() => import("./openworld").then((m) => m.OpenWorldPage)), group: "More" },
   { id: "news", name: "AI news", icon: Newspaper, tone: "#e0457a", ...later(() => import("./news").then((m) => m.NewsPage)) },
+  { id: "attacks", name: "Hacks and leaks", icon: ShieldAlert, tone: "#c23b3b", ...later(() => import("./news").then((m) => m.AttacksPage)) },
   { id: "crypto", name: "Crypto", icon: Bitcoin, tone: "#d9780c", ...later(() => import("./crypto").then((m) => m.CryptoPage)) },
   { id: "reports", name: "Reports", icon: FileText, tone: "#b0459a", ...later(() => import("./reports").then((m) => m.ReportsPage)) },
   { id: "settings", name: "Settings", icon: Settings2, tone: "#77719a", view: SettingsPage },

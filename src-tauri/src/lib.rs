@@ -1316,6 +1316,8 @@ pub fn run() {
             screen::apply(app.handle());
             let for_lights = core.clone();
             core.lights.start(move || for_lights.board().map(String::from));
+            let for_news = core.clone();
+            thread::spawn(move || news::watch(move || lock(&for_news.settings).auto_news));
             thread::spawn(move || security_watch(for_watch));
             thread::spawn(move || sampler(handle, core));
             thread::spawn(move || plug_poller(for_plug));

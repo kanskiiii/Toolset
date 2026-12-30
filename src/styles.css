@@ -118,6 +118,7 @@
   &[data-page="screen"] { --light-1: #00a8c8; --light-2: #b02ae0; --light-3: #ff5a5a; }
   &[data-page="packets"] { --light-1: #0a8f5c; --light-2: #1a72ff; --light-3: #7a3cf5; }
   &[data-page="ports"] { --light-1: #c2572f; --light-2: #0090c8; --light-3: #b0459a; }
+  &[data-page="attacks"] { --light-1: #d62f45; --light-2: #5a2ad6; --light-3: #b85a00; }
   &[data-page="news"] { --light-1: #e0457a; --light-2: #4a48f0; --light-3: #00a39a; }
   &[data-page="settings"] { --light-1: #5a48d8; --light-2: #8a45c8; --light-3: #3a62d0; }
 }
@@ -634,6 +635,11 @@ button.ends[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .stories button:hover i { scale: 1.5; }
 /* The line that joins the dots of a day. */
 .stories li:not(:last-child)::after { content: ""; position: absolute; left: 109px; top: 24px; bottom: -12px; width: 1px; background: var(--edge); }
+/* A company whose data got out. */
+.leak { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 16px 18px; border-radius: 16px; text-align: left; background: linear-gradient(150deg, color-mix(in oklab, var(--tone) 26%, var(--well)), var(--well) 70%); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 45%, var(--edge)); animation: door 0.4s cubic-bezier(0.2, 1.1, 0.3, 1) backwards; animation-delay: calc(min(sibling-index(), 12) * 30ms); }
+.leak small { padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--pane-raised); }
+.leak small[data-bad] { color: #fff; background: #b3263a; }
+@media (prefers-reduced-motion: reduce) { .leak { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .wire > div, .lead-story::before { animation: none; } }
 
 /* Packets. */

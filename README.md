@@ -16,7 +16,12 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 <p align="center"><img src="docs/pictures/tour.svg" alt="Pages of the app sliding past: overview, disk city, crypto, lighting, cooler screen, world map and hardware" width="100%"></p>
 
-## What is new in 0.7
+## What is new in 0.8
+
+- **Hacks and leaks:** companies that were hacked and what got out, plus news about ransomware, AI attacks, scams and holes to patch.
+- **News without waiting:** it loads after the start and every hour, so both news pages are ready when you open them.
+
+### And from 0.7
 
 - **Packets:** see what goes in and out of your PC, live, with filters by app, address, port and kind. Save it and open it in Wireshark.
 - **Port check:** which ports your own devices leave open at home, what answers there, and what is worth closing.
@@ -85,6 +90,7 @@ Not sure what the app can reach? Press **Check my lights**. Each light blinks wh
 | **Cooler screen** | 12 moving designs, your own pictures and readings, on a cooler with a screen |
 | **Crypto** | Prices, graphs and a list of your coins |
 | **AI news** | New stories from ten sites, with search. Clicking one opens the site |
+| **Hacks and leaks** | Confirmed leaks with the number of accounts, and security news from ten sites, sorted by kind |
 | **Security** | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
 | **Diagnostics** | A health check of heat, drives, crashes, updates and speed, blue screens explained, and a connection test |
 | **Test bench** | Tests for the keyboard, mouse, screen and sound |
@@ -151,13 +157,20 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 
 ## What is sent
 
-Nothing about you or your PC is uploaded. The app makes one request to the internet by itself: when its window opens, and every few hours after that, it asks github.com for the newest version number. You can turn that off in Settings, General. The rest happens only when you open a page or ask for it:
+Nothing about you or your PC is uploaded. The app does two things on the internet by itself, and you can turn off each in Settings, General:
+
+- **Updates:** when its window opens, and every few hours after that, it asks github.com for the newest version number.
+- **News:** after the start and every hour it asks the sites of the two news pages, listed below, for their newest headlines.
+
+The rest happens only when you open a page or ask for it:
 
 - **Devices:** a request to each address on your home network, and name lookups through your DNS server. This runs when you open the page and every two minutes while it stays open. In Settings, General you can turn that off, so it runs only when you press Scan. Do that on a network that isn't yours.
 - **Packets:** nothing is sent. Names come from what your PC looked up anyway.
 - **Port check**, when you confirm it: connections to the home devices you picked, and a ping to each.
 - **Connection test** in Diagnostics, when you press it: 25 pings each to your router, Cloudflare (1.1.1.1) and Google (8.8.8.8), and a name lookup for www.microsoft.com, www.wikipedia.org, github.com, www.cloudflare.com and store.steampowered.com.
-- **AI news**, while its page is open, every five minutes: TechCrunch, The Verge, Ars Technica, The Decoder, MIT Technology Review, OpenAI, Google, Google DeepMind, Hugging Face and Hacker News. They see your IP address. Stories open in your browser.
+- **AI news**, by itself every hour and every five minutes while its page is open: TechCrunch, The Verge, Ars Technica, The Decoder, MIT Technology Review, OpenAI, Google, Google DeepMind, Hugging Face and Hacker News.
+- **Hacks and leaks**, just as often: BleepingComputer, The Hacker News, Krebs on Security, SecurityWeek, Dark Reading, The Record, DataBreaches, The Register, Help Net Security, CyberScoop and Have I Been Pwned.
+- All of these see your IP address and nothing else. Stories open in your browser.
 - **Smart plug:** a request to the address you enter.
 - **Location data:** a download of about 65 MB from download.db-ip.com. Your connections are never sent.
 - **Threat list:** a small download from www.spamhaus.org.
@@ -196,4 +209,4 @@ The Rust code in `src-tauri/src` reads the PC, and the React code in `src` draws
 
 This is a hobby project. It isn't connected to or endorsed by any company or project named here, and their names and logos belong to them. That includes Wireshark, Nmap, Microsoft, the makers of the hardware and the news sites. Prices and news come from others and can be wrong or late. **Nothing in the app is financial advice.**
 
-The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. How lighting controllers and cooler screens want to be spoken to was learned from the [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), [liquidctl](https://github.com/liquidctl/liquidctl), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub), lian-li-linux and thermalright-lcd-control projects. Thank you. Core Temp belongs to its author and isn't part of this project.
+The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The list of confirmed leaks comes from [Have I Been Pwned](https://haveibeenpwned.com) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. How lighting controllers and cooler screens want to be spoken to was learned from the [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), [liquidctl](https://github.com/liquidctl/liquidctl), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub), lian-li-linux and thermalright-lcd-control projects. Thank you. Core Temp belongs to its author and isn't part of this project.

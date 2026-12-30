@@ -33,6 +33,8 @@ pub struct Settings {
     pub auto_scan: bool,
     /// Ask GitHub for a newer version when the window opens, and every few hours after that.
     pub check_updates: bool,
+    /// Load the news after the start and every hour, also when no page with news is open.
+    pub auto_news: bool,
     /// None until the user enters one: no tariff is assumed.
     pub price_per_kwh: Option<f64>,
     pub base_watts: f64,
@@ -65,6 +67,7 @@ impl Default for Settings {
             start_core_temp: true,
             auto_scan: true,
             check_updates: true,
+            auto_news: true,
             price_per_kwh: None,
             base_watts: 35.0,
             psu_efficiency: 0.88,

@@ -1,5 +1,14 @@
 # What is new
 
+## 0.8.0
+
+**New**
+- **Hacks and leaks:** companies whose data got out, how many accounts and what was in it, from Have I Been Pwned. Below that, security news from ten sites, sorted into leaks, ransomware, AI attacks, holes to patch, and scams and malware
+- **The news loads by itself**, a few seconds after the start and then every hour, whatever page is open. You can turn that off in Settings, General
+
+**Fixed**
+- **AI news could take half a minute to open**, and started over if you left meanwhile. The page now opens at once and stories appear as each site answers
+
 ## 0.7.0
 
 **New**
