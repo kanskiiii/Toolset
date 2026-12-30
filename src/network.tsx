@@ -147,7 +147,7 @@ export function TrafficPage({ s }: PageProps) {
                   <td className="max-w-0 py-1">
                     <button className="press flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left" aria-expanded={open === r.key} onClick={() => setOpen(open === r.key ? null : r.key)}>
                       <ChevronRight size={16} aria-hidden className="shrink-0 text-ink-3" style={{ transform: open === r.key ? "rotate(90deg)" : "none", transition: "transform .2s" }} />
-                      <AppMark name={r.name} /><span className="min-w-0"><span translate={r.path ? "no" : undefined} className="block truncate font-medium">{r.name}</span><span className="block truncate text-[12px] text-ink-3" title={r.path ?? ""}>{r.path}</span></span>
+                      <AppMark name={r.name} path={r.path} /><span className="min-w-0"><span translate={r.path ? "no" : undefined} className="block truncate font-medium">{r.name}</span><span className="block truncate text-[12px] text-ink-3" title={r.path ?? ""}>{r.path}</span></span>
                     </button>
                   </td>
                   <td className="w-32 pl-3">{r.total && <div className="meter" style={{ "--tone": "var(--down)", "--at": `${(sum(r.total) / most) * 100}%` } as CSSProperties} aria-hidden><i /></div>}</td>

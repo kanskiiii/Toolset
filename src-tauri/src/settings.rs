@@ -25,6 +25,8 @@ pub struct Settings {
     pub refresh_ms: u64,
     pub retention_days: u32,
     pub currency: String,
+    /// Cryptocurrencies with the user's star, by CoinGecko's names for them.
+    pub coins: Vec<String>,
     /// The user asked for Core Temp to come and go with the app.
     pub start_core_temp: bool,
     /// Scan the home network while the Devices page is open.
@@ -57,6 +59,7 @@ impl Default for Settings {
             refresh_ms: 1000,
             retention_days: 30,
             currency: "PLN".into(),
+            coins: vec![],
             start_core_temp: true,
             auto_scan: true,
             check_updates: true,
@@ -105,6 +108,9 @@ impl Settings {
         if !["PLN", "EUR", "USD"].contains(&self.currency.as_str()) {
             return Err("Currency must be PLN, EUR or USD".into());
         }
+        if self.coins.len() > 100 || self.coins.iter().any(|c| c.is_empty() || c.len() > 120) {
+            return Err("At most 100 coins can have a star".into());
+        }
         within(self.refresh_ms as f64, 500.0, 5000.0, "Refresh interval (ms)")?;
         within(self.retention_days as f64, 1.0, 365.0, "History length (days)")?;
         if let Some(p) = self.price_per_kwh {
@@ -151,7 +157,7 @@ mod tests {
 
     #[test]
     fn nonsense_is_rejected() {
-        let bad: [fn(&mut Settings); 13] = [
+        let bad: [fn(&mut Settings); 14] = [
             |s| s.language = "xx".into(),
             |s| s.lights.light.speed = 11,
             |s| s.glows[0] = "red".into(),
@@ -164,6 +170,7 @@ mod tests {
             |s| s.base_watts = f64::NAN,
             |s| s.refresh_ms = 1,
             |s| s.currency = "GBP".into(),
+            |s| s.coins = vec![String::new()],
             |s| s.plug_address = "8.8.8.8".into(),
         ];
         for change in bad {

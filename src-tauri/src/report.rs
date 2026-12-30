@@ -267,7 +267,7 @@ impl Sum {
     }
 }
 
-fn decimal_mark() -> String {
+pub fn decimal_mark() -> String {
     let mut mark = [0u16; 8];
     let n = unsafe { GetLocaleInfoEx(PCWSTR::null(), LOCALE_SDECIMAL, Some(&mut mark)) };
     if n > 1 { String::from_utf16_lossy(&mark[..n as usize - 1]) } else { ".".into() }

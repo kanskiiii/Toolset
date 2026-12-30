@@ -4,7 +4,11 @@
 use crate::effects::Rgb;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
 use std::time::Duration;
+use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
 
 pub const PORT: u16 = 6742;
 const COUNT: u32 = 0;
@@ -35,6 +39,48 @@ impl Device {
 pub struct OpenRgb {
     line: TcpStream,
     pub devices: Vec<Device>,
+}
+
+const NO_CONSOLE: u32 = 0x0800_0000;
+
+/// Only administrators can change this record or the folder it names.
+fn program() -> Option<PathBuf> {
+    let folder: String = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\Microsoft\Windows\CurrentVersion").ok()?.get_value("ProgramFilesDir").ok()?;
+    Some(Path::new(&folder).join(r"OpenRGB\OpenRGB.exe")).filter(|p| p.is_file())
+}
+
+pub fn installed() -> bool {
+    program().is_some()
+}
+
+/// Windows' own package manager fetches OpenRGB from its authors and checks it. Takes a minute or two.
+pub fn install() -> Result<(), String> {
+    if installed() {
+        return Ok(());
+    }
+    let args = ["install", "--id", "OpenRGB.OpenRGB", "--exact", "--source", "winget", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"];
+    let done = Command::new("winget").args(args).creation_flags(NO_CONSOLE).status().map_err(|_| "Windows' package manager winget is missing on this PC. You can get OpenRGB from openrgb.org instead.")?;
+    if installed() { Ok(()) } else { Err(format!("OpenRGB wasn't installed. Windows' package manager stopped with code {:#x}.", done.code().unwrap_or(0))) }
+}
+
+/// OpenRGB running without a window for this app. A copy the user opened is never touched.
+#[derive(Default)]
+pub struct Helper(Option<Child>);
+
+impl Helper {
+    /// False when there is nothing to wait for.
+    pub fn start(&mut self) -> bool {
+        self.stop();
+        self.0 = program().and_then(|p| Command::new(p).args(["--server", "--server-host", "127.0.0.1"]).creation_flags(NO_CONSOLE).spawn().ok());
+        self.0.is_some()
+    }
+
+    pub fn stop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
 }
 
 type Io<T> = std::io::Result<T>;

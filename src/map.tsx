@@ -415,7 +415,7 @@ export function MapPage({ cfg, save }: PageProps) {
               <tr key={`${l.name} ${l.path} ${l.ip} ${l.kind}`} className="row live border-t border-edge align-top">
                 <td className="max-w-0 py-2 pr-3" style={{ width: "24%" }}>{l.place?.lat != null ? <button className="flex w-full items-center gap-2.5 text-left hover:underline" onClick={() => setPicked({ spot: `${l.place!.lat} ${l.place!.lon}` })}><Flag code={l.place.code} /><span className="truncate">{cityName(l.place)}</span></button> : <span className="flex items-center gap-2.5"><Flag code={l.place?.code} />{countryName(l.place)}</span>}</td>
                 <td className="max-w-0 py-2 pr-3" style={{ width: "34%" }}><p className="truncate" title={l.host ?? l.ip}>{l.host ?? l.ip}</p><p className="truncate text-[13px] text-ink-3" title={l.place?.org ?? ""}>{[l.host && l.ip, l.place?.org].filter(Boolean).join(", ")}</p></td>
-                <td className="max-w-0 py-2 pr-3" style={{ width: "20%" }} title={l.path ?? l.name}><span className="flex items-center gap-2.5"><AppMark name={l.name} /><span className="truncate">{l.name}</span></span></td>
+                <td className="max-w-0 py-2 pr-3" style={{ width: "20%" }} title={l.path ?? l.name}><span className="flex items-center gap-2.5"><AppMark name={l.name} path={l.path} /><span className="truncate">{l.name}</span></span></td>
                 <td className="py-2 pr-3"><Kind look={l.listed ? "listed" : l.kind} /></td><td className="py-2 text-right tabular-nums">{measured ? bytes(l.bytes.down) : "–"}</td><td className="py-2 pl-3 text-right tabular-nums">{measured ? bytes(l.bytes.up) : "–"}</td>
               </tr>
             ))}

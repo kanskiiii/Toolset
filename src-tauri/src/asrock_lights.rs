@@ -2,20 +2,11 @@
 //!
 //! Its permanent memory is never written, so after the PC was off it shows what ASRock's own program saved. The one setting that
 //! can change is how many lights hang on the 3-pin outputs, and only when the user asks for it.
-use crate::board_lights::interfaces;
+use crate::board_lights::{exchange, interfaces, open_for_messages};
 use crate::effects::{Effect, Light, Rgb, rgb};
-use std::fs::{File, OpenOptions};
-use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
-use windows::Win32::Storage::FileSystem::{ReadFile, WriteFile};
-use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, GetOverlappedResultEx, OVERLAPPED};
-use windows::Win32::System::Threading::CreateEventW;
-use windows::core::PCWSTR;
+use std::fs::File;
 
 const MODELS: [&str; 2] = ["vid_26ce&pid_01a2", "vid_26ce&pid_01a6"];
-const OVERLAPPED_FLAG: u32 = 0x4000_0000;
-/// An answer that takes longer isn't coming. Without a limit the lights of every other device would wait too.
-const PATIENCE_MS: u32 = 400;
 
 const SHOW: u8 = 0x10;
 const READ_SETTING: u8 = 0x14;
@@ -100,7 +91,7 @@ impl Zone {
 impl Asrock {
     pub fn open() -> Option<Self> {
         interfaces().iter().filter(|p| MODELS.iter().any(|m| p.to_ascii_lowercase().contains(m))).find_map(|p| {
-            let file = OpenOptions::new().read(true).write(true).share_mode(3).custom_flags(OVERLAPPED_FLAG).open(p).ok()?;
+            let file = open_for_messages(p).ok()?;
             Self::ask(Box::new(move |m| talk(&file, m))).ok()
         })
     }
@@ -153,35 +144,10 @@ impl Asrock {
     }
 }
 
-/// Sends a message and waits for its answer, which begins with the report's number too.
+/// The answer begins with the report's number too.
 fn talk(file: &File, m: &Message) -> Result<Message, String> {
-    let device = HANDLE(file.as_raw_handle());
     let mut answer = [0; 65];
-    let failed = |e: windows::core::Error| format!("The ASRock lighting controller doesn't answer: {}", e.message());
-    unsafe {
-        let event = CreateEventW(None, true, false, PCWSTR::null()).map_err(failed)?;
-        let wait = |o: &mut OVERLAPPED| {
-            let mut n = 0;
-            let done = GetOverlappedResultEx(device, o, &mut n, PATIENCE_MS, false);
-            if done.is_err() {
-                // Windows may still write into the buffer until this has ended.
-                let _ = CancelIoEx(device, Some(o));
-                let _ = GetOverlappedResult(device, o, &mut n, true);
-            }
-            done
-        };
-        // Whether it is already done or still going, the wait tells.
-        let mut o = OVERLAPPED { hEvent: event, ..Default::default() };
-        let _ = WriteFile(device, Some(m), None, Some(&mut o));
-        let mut done = wait(&mut o);
-        if done.is_ok() {
-            o = OVERLAPPED { hEvent: event, ..Default::default() };
-            let _ = ReadFile(device, Some(&mut answer), None, Some(&mut o));
-            done = wait(&mut o);
-        }
-        let _ = CloseHandle(event);
-        done.map_err(failed)?;
-    }
+    exchange(file, m, Some(&mut answer)).map_err(|e| format!("The ASRock lighting controller doesn't answer: {}", e.message()))?;
     Ok(answer)
 }
 

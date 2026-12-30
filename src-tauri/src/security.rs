@@ -70,6 +70,13 @@ pub struct Proc {
     pub ports: Vec<u16>,
 }
 
+impl Proc {
+    /// Only what the running list itself says.
+    pub fn bare(pid: u32, parent: Option<u32>, name: &str, started: u64) -> Self {
+        Self { pid, parent, name: name.into(), started, ..Default::default() }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Event {
     pub t: i64,

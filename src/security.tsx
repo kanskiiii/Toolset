@@ -67,9 +67,17 @@ function Alerts({ d, ask, again }: { d: Security; ask: Ask; again: () => void })
   const [error, setError] = useState<string | null>(null);
   const list = d.alerts.filter((a) => a.dismissed === old).sort((a, b) => LEVELS[b.severity].rank - LEVELS[a.severity].rank || b.first - a.first);
   const done = d.alerts.length - d.alerts.filter((a) => !a.dismissed).length;
+  const markAll = () => ask({
+    title: `Mark all ${list.length} as fine?`, action: "Mark all as fine", run: () => api.dismissAll(list.map((a) => a.key)).then(again),
+    body: <><p>They leave this list and the number beside Security goes away. You can still see them under "Marked as fine" and bring each one back.</p>{serious > 0 && <p className="mt-3 font-medium text-ink">{serious} of them {serious === 1 ? "is" : "are"} high or critical. Read {serious === 1 ? "it" : "those"} first.</p>}</>,
+  });
+  const serious = list.filter((a) => LEVELS[a.severity].rank >= 3).length;
   const mark = (a: Alert) => api.dismiss(a.key, !a.dismissed).then(() => { setError(null); again(); }, (e) => setError(`Not saved: ${e}`));
   return (
-    <Pane title={old ? "Marked as fine" : "Alerts"} side={(done > 0 || old) && <button className="button press" onClick={() => setOld(!old)}>{old ? "Back to alerts" : `Show ${done} marked as fine`}</button>}>
+    <Pane title={old ? "Marked as fine" : "Alerts"} side={<div className="flex flex-wrap gap-2">
+      {!old && list.length > 1 && <button className="button main press" onClick={markAll}>Mark all as fine</button>}
+      {(done > 0 || old) && <button className="button press" onClick={() => setOld(!old)}>{old ? "Back to alerts" : `Show ${done} marked as fine`}</button>}
+    </div>}>
       {error && <p role="alert" className="mb-3">{error}</p>}
       {!list.length && (old || !d.checked ? <p className="py-6 text-center text-ink-2">{old ? "Nothing is marked as fine." : "The first check is running."}</p> : (
         <div className="py-2">

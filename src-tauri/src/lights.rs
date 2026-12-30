@@ -1,12 +1,17 @@
 //! Finds the PC's lights and keeps them doing what the user chose.
 //!
-//! Three ways to reach them: the lighting controller on Gigabyte and ASRock boards, Windows Dynamic Lighting, and OpenRGB if the
-//! user runs it. Keyboards, mice and other things on the desk are left alone.
+//! Three ways to reach them: the lighting controller on the board (Gigabyte, MSI, Asus, ASRock and a few more), Windows Dynamic Lighting, and OpenRGB
+//! if the user runs it or lets the app start it. Keyboards, mice and other things on the desk are left alone.
 use crate::asrock_lights::{Asrock, Zone};
+use crate::asus_lights::Asus;
 use crate::board_lights::{self, Board, Port, STRIP, built_in};
+use crate::controller::Controller;
 pub use crate::effects::rgb;
 use crate::effects::{Effect, Light, Pc, Rgb, render};
-use crate::openrgb::{self, OpenRgb};
+use crate::maker_lights::Maker;
+use crate::msi_lights::Msi;
+use crate::msi_more_lights::{New, Old};
+use crate::openrgb::{self, Helper, OpenRgb};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -39,6 +44,8 @@ pub struct Lights {
     pub own: BTreeMap<String, Light>,
     /// Tell an ASRock board that its 3-pin outputs are as long as they can be. Some boards think nothing is plugged in.
     pub full_strips: bool,
+    /// The app starts OpenRGB without a window, for lights only OpenRGB can reach.
+    pub openrgb: bool,
 }
 
 fn one_or_old<'de, D: Deserializer<'de>>(d: D) -> Result<Light, D::Error> {
@@ -55,7 +62,7 @@ fn one_or_old<'de, D: Deserializer<'de>>(d: D) -> Result<Light, D::Error> {
 
 impl Default for Lights {
     fn default() -> Self {
-        Self { on: false, together: true, light: Light::default(), own: BTreeMap::new(), full_strips: false }
+        Self { on: false, together: true, light: Light::default(), own: BTreeMap::new(), full_strips: false, openrgb: false }
     }
 }
 
@@ -99,6 +106,8 @@ pub struct Status {
     devices: Vec<Found>,
     board: Option<String>,
     openrgb: bool,
+    /// OpenRGB was started and is still looking for its lights.
+    waiting: bool,
     problem: Option<String>,
     /// Makers with lighting parts in this PC that only OpenRGB can reach.
     others: Vec<&'static str>,
@@ -109,8 +118,11 @@ pub struct Status {
 }
 
 enum Way {
-    Board(Port),
+    /// Which of the controllers.
+    Board(usize, Port),
     Asrock(Zone),
+    /// Which controller, and which of its places.
+    Usb(usize, usize),
     Windows(LampArray),
     OpenRgb(usize),
 }
@@ -119,15 +131,17 @@ impl Way {
     /// Whether the light goes on without the app.
     fn alone(&self, l: &Light) -> bool {
         match self {
-            Way::Board(_) => built_in(l),
+            Way::Board(..) => built_in(l),
             Way::Asrock(zone) => zone.built_in(l),
+            // These keep the last colours they were sent.
+            Way::Usb(..) => l.more.is_empty() && matches!(l.effect, Effect::Off | Effect::Steady),
             _ => false,
         }
     }
 
     fn calm(&self, lights: usize) -> bool {
         match self {
-            Way::Board(port) => matches!(port, Port::Whole(_)),
+            Way::Board(_, port) => matches!(port, Port::Whole(_)),
             Way::Asrock(zone) => !zone.has_single_lights(),
             _ => lights == 1,
         }
@@ -156,6 +170,15 @@ enum Shown {
     Colors(Vec<Rgb>),
 }
 
+impl Shown {
+    fn colors(&self, lights: usize, pc: Pc) -> Vec<Rgb> {
+        match self {
+            Shown::Own(l) => render(l, lights, 0.0, pc),
+            Shown::Colors(c) => c.clone(),
+        }
+    }
+}
+
 struct Device {
     found: Found,
     way: Way,
@@ -179,9 +202,15 @@ impl Device {
 /// Everything that can light up. Lives on the engine's thread.
 #[derive(Default)]
 struct Rig {
-    board: Option<Board>,
+    boards: Vec<Board>,
     asrock: Option<Asrock>,
+    /// Controllers that only take colours, by what the page calls them.
+    usb: Vec<(&'static str, Box<dyn Controller>)>,
+    /// What the MSI controller said about itself, for someone who helps.
+    msi_says: String,
     openrgb: Option<OpenRgb>,
+    /// The app is about to leave, so nothing may be left in the middle of a movement.
+    last: bool,
     devices: Vec<Device>,
     shown_at: Option<Instant>,
     /// Some light is still on its way to its brightness.
@@ -191,15 +220,13 @@ struct Rig {
 impl Rig {
     /// Adds what is missing and leaves what already works alone.
     fn look(&mut self, model: Option<&str>) {
-        if self.board.is_none()
-            && let Some(mut board) = Board::open()
-            && board.begin().is_ok()
-        {
-            for (i, (name, about, port)) in board_lights::places(model).into_iter().enumerate() {
+        if self.boards.is_empty() {
+            self.boards = Board::open_all();
+            let all: Vec<_> = self.boards.iter().enumerate().flat_map(|(n, b)| b.places(model).into_iter().map(move |p| (n, p))).collect();
+            for (i, (n, (name, about, port))) in all.into_iter().enumerate() {
                 let lights = if matches!(port, Port::Strip(_)) { STRIP } else { 1 };
-                self.add(format!("board:{i}"), name, about, lights, "board", Way::Board(port));
+                self.add(format!("board:{i}"), &name, &about, lights, "board", Way::Board(n, port));
             }
-            self.board = Some(board);
         }
         if self.asrock.is_none()
             && let Some(board) = Asrock::open()
@@ -210,6 +237,15 @@ impl Rig {
             }
             self.asrock = Some(board);
         }
+        if self.usb.is_empty() {
+            let (msi, says) = Msi::open();
+            self.msi_says = says;
+            let msi = msi.map(|c| Box::new(c) as Box<dyn Controller>);
+            let msi = msi.or_else(|| Some(Box::new(Old::open(model)?))).or_else(|| Some(Box::new(New::open(model)?)));
+            self.take("MSI Mystic Light", msi);
+            self.take("Asus Aura", Asus::open().map(|c| Box::new(c) as _));
+            self.take("USB lighting controller", Maker::open().map(|c| Box::new(c) as _));
+        }
         for (id, name, array) in windows_lights().unwrap_or_default() {
             let id = format!("windows:{id}");
             if self.devices.iter().all(|d| d.found.id != id) {
@@ -217,13 +253,31 @@ impl Rig {
                 self.add(id, &name, "Through Windows Dynamic Lighting", lights, "windows", Way::Windows(array));
             }
         }
+        self.look_openrgb();
+    }
+
+    fn take(&mut self, name: &'static str, controller: Option<Box<dyn Controller>>) {
+        if let Some(c) = controller {
+            for (i, p) in c.places().iter().enumerate() {
+                self.add(format!("usb:{name}:{}", p.name), &p.name, &p.about, p.lights, "board", Way::Usb(self.usb.len(), i));
+            }
+            self.usb.push((name, c));
+        }
+    }
+
+    /// Whether the board itself needs no other program.
+    fn has_board(&self) -> bool {
+        !self.boards.is_empty() || self.asrock.is_some() || !self.usb.is_empty()
+    }
+
+    fn look_openrgb(&mut self) {
         if self.openrgb.is_none()
             && let Ok(mut line) = OpenRgb::connect(([127, 0, 0, 1], openrgb::PORT).into())
         {
             for i in 0..line.devices.len() {
                 let d = &line.devices[i];
                 // Two programs on one controller would fight over it.
-                if d.leds == 0 || d.on_the_desk() || (d.is_board() && (self.board.is_some() || self.asrock.is_some())) {
+                if d.leds == 0 || d.on_the_desk() || (d.is_board() && self.has_board()) {
                     continue;
                 }
                 let (name, lights) = (d.name.clone(), d.leds);
@@ -267,6 +321,9 @@ impl Rig {
                     continue;
                 }
             }
+            if self.last && light.moves() && !d.way.alone(&light) {
+                light.effect = Effect::Steady;
+            }
             let target = if light.effect == Effect::Off { 0.0 } else { f64::from(light.brightness) };
             d.level = rise(d.level, target, step);
             self.rising |= d.level < target;
@@ -280,8 +337,8 @@ impl Rig {
                 continue;
             }
             match (&d.way, &next) {
-                (Way::Board(port), next) => {
-                    let board = self.board.as_mut().ok_or("The lighting controller on the motherboard is gone")?;
+                (Way::Board(n, port), next) => {
+                    let board = self.boards.get_mut(*n).ok_or("The lighting controller on the motherboard is gone")?;
                     match next {
                         Shown::Own(l) => board.run(*port, l)?,
                         Shown::Colors(c) => board.show(*port, c)?,
@@ -293,6 +350,9 @@ impl Rig {
                         Shown::Own(l) => board.run(*zone, l)?,
                         Shown::Colors(c) => board.show(*zone, c)?,
                     }
+                }
+                (Way::Usb(n, place), next) => {
+                    self.usb.get_mut(*n).ok_or("The lighting controller on the motherboard is gone")?.1.show(*place, &next.colors(d.found.lights, pc))?;
                 }
                 (Way::Windows(array), Shown::Colors(c)) => {
                     let colors: Vec<Color> = c.iter().map(|&[r, g, b]| Color { A: 255, R: r, G: g, B: b }).collect();
@@ -306,15 +366,18 @@ impl Rig {
             }
             d.shown = Some(next);
         }
-        self.board.as_mut().map_or(Ok(()), Board::finish)
+        self.boards.iter_mut().try_for_each(Board::finish)?;
+        self.usb.iter_mut().try_for_each(|c| c.1.finish())
     }
 
     /// Leaves something that needs no app, so no light freezes in the middle of an effect.
     fn settle(&mut self, want: &Lights) {
+        self.last = true;
         let mut calm = want.clone();
         calm.light = resting(&want.light);
         calm.own.values_mut().for_each(|l| *l = resting(l));
         let _ = self.show(&calm, None, 0.0, Pc::default());
+        self.last = false;
     }
 }
 
@@ -430,7 +493,11 @@ impl Engine {
         let (mut looked, mut lit) = (false, false);
         let mut retry: Option<Instant> = None;
         let mut others = vec![];
+        let maker = model.as_deref().and_then(board_maker);
         let mut parts = String::new();
+        let mut helper = Helper::default();
+        // Until when OpenRGB may take to answer after it was started. It is started once for every time it's switched on.
+        let (mut helped, mut patience) = (false, None::<Instant>);
         let mut heard = Instant::now();
         let mut next = Instant::now();
         loop {
@@ -445,6 +512,7 @@ impl Engine {
                     rig.settle(&want);
                 }
                 if quit {
+                    helper.stop();
                     return;
                 }
             }
@@ -458,8 +526,23 @@ impl Engine {
                 (others, parts) = usb_parts(&board_lights::interfaces());
                 looked = true;
             }
+            let help = want.on && want.openrgb;
+            if help != helped || (help && restart) {
+                helped = help;
+                patience = None;
+                if !help {
+                    helper.stop();
+                    rig.drop_openrgb();
+                } else if rig.openrgb.is_none() && helper.start() {
+                    patience = Some(Instant::now() + Duration::from_secs(60));
+                }
+            }
             if heard.elapsed() > Duration::from_secs(1) {
                 heard = Instant::now();
+                if patience.is_some() {
+                    rig.look_openrgb();
+                    patience = patience.filter(|&until| rig.openrgb.is_none() && until > Instant::now());
+                }
                 if rig.openrgb.as_ref().is_some_and(OpenRgb::changed) {
                     rig.drop_openrgb();
                     rig.look(model.as_deref());
@@ -476,7 +559,7 @@ impl Engine {
             lit = want.on;
             let used = || rig.devices.iter().map(|d| (d, d.wish(&want, test.as_deref())));
             let busy = want.on && used().any(|(d, l)| l.moves() && !d.way.alone(&l));
-            let pace = if !want.on || rig.devices.is_empty() {
+            let pace = if !want.on || (rig.devices.is_empty() && patience.is_none() && rig.openrgb.is_none()) {
                 None
             } else if retry.is_some() {
                 Some(3.0)
@@ -484,7 +567,7 @@ impl Engine {
                 Some(1.0 / FPS)
             } else if rig.rising || test.is_some() {
                 Some(0.1)
-            } else if used().any(|(d, l)| follows(&l) || d.found.through == "windows") || rig.openrgb.is_some() {
+            } else if used().any(|(d, l)| follows(&l) || d.found.through == "windows") || rig.openrgb.is_some() || patience.is_some() {
                 Some(1.0)
             } else {
                 None
@@ -497,15 +580,17 @@ impl Engine {
             o.status = Status {
                 looked,
                 devices: rig.devices.iter().map(|d| d.found.clone()).collect(),
-                board: rig.board.as_ref().map(Board::name).or_else(|| rig.asrock.as_ref().map(|_| "ASRock Polychrome".into())),
+                board: rig.boards.first().map(Board::name).or_else(|| Some(if rig.asrock.is_some() { "ASRock Polychrome" } else { rig.usb.first()?.0 }.into())),
                 openrgb: rig.openrgb.is_some(),
+                waiting: patience.is_some(),
                 problem,
-                others: others.clone(),
+                others: needs_openrgb(&others, maker, rig.has_board()),
                 asrock: rig.asrock.is_some(),
                 details: format!(
-                    "Board: {}\nUSB lighting parts: {parts}\n{}Lights: {}",
+                    "Board: {}\nUSB lighting parts: {parts}\n{}{}Lights: {}",
                     model.as_deref().unwrap_or("unknown"),
                     rig.asrock.as_ref().map(|a| a.about() + "\n").unwrap_or_default(),
+                    rig.msi_says,
                     rig.devices.iter().map(|d| format!("{} ({})", d.found.name, d.found.through)).collect::<Vec<_>>().join(", "),
                 ),
             };
@@ -522,7 +607,7 @@ impl Engine {
     }
 }
 
-/// Makers whose lighting only OpenRGB reaches, and every lighting part's numbers. The rest of the name can hold a serial number.
+/// Makers whose lighting may need OpenRGB, and every lighting part's numbers. The rest of the name can hold a serial number.
 fn usb_parts(names: &[String]) -> (Vec<&'static str>, String) {
     const MAKERS: [(&str, &str); 10] = [
         ("048d", ""), ("26ce", ""), ("0b05", "Asus"), ("0db0", "MSI"), ("1462", "MSI"), ("1b1c", "Corsair"), ("1e71", "NZXT"), ("0cf2", "Lian Li"), ("2516", "Cooler Master"), ("264a", "Thermaltake"),
@@ -540,6 +625,21 @@ fn usb_parts(names: &[String]) -> (Vec<&'static str>, String) {
     let mut makers: Vec<_> = parts.iter().map(|p| p.0).filter(|m| !m.is_empty()).collect();
     makers.dedup();
     (makers, if parts.is_empty() { "none".into() } else { parts.into_iter().map(|p| p.1).collect::<Vec<_>>().join(", ") })
+}
+
+/// Makers of boards whose lights sit where only a driver reaches them, unless the board has a USB controller.
+fn board_maker(model: &str) -> Option<&'static str> {
+    let model = model.to_ascii_lowercase();
+    let known = [("asus", "Asus"), ("micro-star", "MSI"), ("msi", "MSI"), ("gigabyte", "Gigabyte"), ("asrock", "ASRock"), ("evga", "EVGA"), ("jginyue", "JGINYUE")];
+    known.iter().find(|k| model.starts_with(k.0)).map(|k| k.1)
+}
+
+/// What the app reaches by itself needs no other program.
+fn needs_openrgb(parts: &[&'static str], maker: Option<&'static str>, has_board: bool) -> Vec<&'static str> {
+    let own = |m: &str| has_board && Some(m) == maker;
+    let mut all: Vec<_> = parts.iter().copied().filter(|m| !own(m)).collect();
+    all.extend(maker.filter(|m| !has_board && !parts.contains(m)));
+    all
 }
 
 fn follows(l: &Light) -> bool {
@@ -604,7 +704,7 @@ mod tests {
             rig.add("x".into(), "", "", lights, "board", way);
             rig.devices.remove(0)
         };
-        let (one, fans) = (device(Way::Board(Port::Whole(&[3])), 1), device(Way::Board(Port::Strip(0)), STRIP));
+        let (one, fans) = (device(Way::Board(0, Port::Whole(&[3])), 1), device(Way::Board(0, Port::Strip(0)), STRIP));
         let mut want = Lights { light: Light { effect: Effect::Spin, more: vec!["#00ff00".into()], ..Default::default() }, ..Default::default() };
         assert_eq!((one.wish(&want, None).effect, fans.wish(&want, None).effect), (Effect::Steady, Effect::Spin));
         assert!(built_in(&one.wish(&want, None)));
@@ -621,6 +721,15 @@ mod tests {
         let names = [r"\\?\HID#VID_26CE&PID_01A2#7&SECRET&0", r"\\?\HID#VID_1462&PID_7D25#SERIAL", r"\\?\HID#VID_1462&PID_7D25&Col02#SERIAL", r"\\?\HID#VID_046D&PID_0AAA#x", "vid_"].map(String::from);
         assert_eq!(usb_parts(&names), (vec!["MSI"], "vid_26ce&pid_01a2, vid_1462&pid_7d25".into()));
         assert_eq!(usb_parts(&[]), (vec![], "none".into()));
+    }
+
+    #[test]
+    fn a_board_without_a_usb_controller_is_sent_to_openrgb() {
+        assert_eq!(board_maker("Micro-Star International Co., Ltd. B350 TOMAHAWK (MS-7A34)"), Some("MSI"));
+        assert_eq!((board_maker("ASUSTeK COMPUTER INC. PRIME B350"), board_maker("Biostar B550")), (Some("Asus"), None));
+        assert_eq!(needs_openrgb(&["Corsair"], Some("MSI"), false), ["Corsair", "MSI"]);
+        assert_eq!(needs_openrgb(&["Corsair", "MSI"], Some("MSI"), true), ["Corsair"]);
+        assert_eq!(needs_openrgb(&["Asus"], Some("Asus"), false), ["Asus"]);
     }
 
     #[test]

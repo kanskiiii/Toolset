@@ -1,5 +1,23 @@
 # What is new
 
+## 0.6.0
+
+**New**
+- **Bill:** what your PC's electricity costs per month, quarter and year, how long it was on, a forecast, and a table you can open in Excel
+- **Programs:** everything that runs, what it uses, and buttons to close it or force it to close. What Windows needs can't be closed
+- **Cooler screen:** 12 moving designs with your temperatures, or your own with pictures, GIFs, numbers, rings and graphs. For Corsair, Lian Li, some Thermalright and NZXT coolers, or a small second monitor. Not tried on a real cooler yet
+- **Crypto:** prices and logos of every coin on CoinGecko, graphs from a day to a year, search, a converter and stars for your own coins
+- **Lights on MSI and Asus boards, Lenovo Legion and HP Omen PCs**, and on many more Gigabyte boards. Not tried on real ones yet
+- **OpenRGB with one button**, for older boards, graphics cards, memory and other brands
+- **Mark all as fine** on the Security page
+
+**Better**
+- Programs, Traffic and World map show each program's own icon
+- Tabs and buttons grow a little as you point at them, and pages slide in from the side you came from
+
+**Fixed**
+- **Installed in Program Files, the app stopped with a message from Microsoft Edge** that it can't write to its folder
+
 ## 0.5.1
 
 **Fixed**

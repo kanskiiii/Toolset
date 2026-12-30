@@ -1,7 +1,7 @@
 import { CircleHelp, Gauge, Sigma, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { watts, type Point, type Reading, type Snapshot, type Source } from "./api";
+import { api, watts, type Point, type Reading, type Snapshot, type Source } from "./api";
 import { t } from "./lang";
 
 /** The chart code is large and Overview has no chart, so it is read when the first one is needed. */
@@ -198,8 +198,27 @@ export function Stat({ name, icon: Icon, tone, value, note, children }: { name: 
   );
 }
 
-/** A program's first letter in a colour of its own, the same on every page. */
-export function AppMark({ name }: { name: string }) {
+const icons = new Map<string, Promise<ImageData | null>>();
+function iconOf(path: string) {
+  let icon = icons.get(path);
+  if (!icon) {
+    icon = api.icon(path).then((dots) => (dots.byteLength ? new ImageData(new Uint8ClampedArray(dots), Math.sqrt(dots.byteLength / 4)) : null), () => null);
+    icons.set(path, icon);
+  }
+  return icon;
+}
+
+/** A program's own icon. Without one, its first letter in a colour of its own, the same on every page. */
+export function AppMark({ name, path }: { name: string; path?: string | null }) {
+  const [icon, setIcon] = useState<ImageData | null>(null), canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let here = true;
+    setIcon(null);
+    if (path) void iconOf(path).then((i) => here && setIcon(i));
+    return () => { here = false; };
+  }, [path]);
+  useEffect(() => { if (icon) canvas.current?.getContext("2d")?.putImageData(icon, 0, 0); }, [icon]);
+  if (icon) return <canvas ref={canvas} width={icon.width} height={icon.height} className="size-7 shrink-0" aria-hidden />;
   const hue = [...name.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return <span className="tile shrink-0 font-semibold uppercase" style={{ "--tone": `oklch(0.49 0.14 ${hue})` } as CSSProperties} aria-hidden>{name[0]}</span>;
 }
@@ -248,7 +267,7 @@ export function useGlass(buttons: string) {
     if (!g || !b || b.offsetParent !== g.offsetParent) return;
     // It appears where the pointer is, and glides only from there on.
     if (!g.dataset.on) g.style.transition = "opacity 0.2s";
-    g.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+    g.style.translate = `${b.offsetLeft}px ${b.offsetTop}px`;
     g.style.width = `${b.offsetWidth}px`;
     g.style.height = `${b.offsetHeight}px`;
     if (!g.dataset.on) {
@@ -274,7 +293,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: { label
   return (
     <div className="pane relative grid gap-1 p-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} role="tablist" aria-label={label} onKeyDown={move} {...row}>
       {tabs.map(({ id, name, icon: Icon, tone, live }) => (
-        <button key={id} id={`tab-${id}`} role="tab" aria-selected={value === id} aria-controls="part" tabIndex={value === id ? 0 : -1} className="part-tab press" onClick={() => onChange(id)}>
+        <button key={id} id={`tab-${id}`} role="tab" aria-selected={value === id} aria-controls="part" tabIndex={value === id ? 0 : -1} className="part-tab press near" onClick={() => onChange(id)}>
           {value === id && <motion.span layoutId={`tabs-${label}`} className="absolute inset-0 rounded-2xl" style={{ background: `color-mix(in srgb, ${tone} 34%, var(--pane-raised))`, boxShadow: "inset 0 1px 0 var(--shine), inset 0 0 0 1px var(--edge)" }} transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
           <span className="tile relative" style={{ "--tone": tone, width: 36, height: 36 } as CSSProperties}><Icon size={20} aria-hidden /></span>
           <span className="relative font-medium">{name}</span><span className="relative max-w-full truncate text-[12px] tabular-nums">{live}</span>
@@ -287,7 +306,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: { label
 
 /** What the chosen tab shows. */
 export const Panel = ({ id, children }: { id: string; children: ReactNode }) => (
-  <motion.div key={id} id="part" role="tabpanel" aria-labelledby={`tab-${id}`} className="space-y-5" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 340, damping: 30 }}>{children}</motion.div>
+  <motion.div key={id} id="part" role="tabpanel" aria-labelledby={`tab-${id}`} className="space-y-5" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 340, damping: 30 }}>{children}</motion.div>
 );
 
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -303,7 +322,7 @@ export function Segments<T extends number>({ options, value, onChange, label }: 
   return (
     <div role="group" aria-label={label} className="flex rounded-xl p-1" style={{ background: "var(--well)" }}>
       {options.map((o) => (
-        <button key={o.ms} aria-pressed={o.ms === value} onClick={() => onChange(o.ms)} className={`relative whitespace-nowrap rounded-lg px-3 py-1 text-[13px] ${o.ms === value ? "text-ink" : "text-ink-2 hover:text-ink"}`}>
+        <button key={o.ms} aria-pressed={o.ms === value} onClick={() => onChange(o.ms)} className={`near relative whitespace-nowrap rounded-lg px-3 py-1 text-[13px] ${o.ms === value ? "text-ink" : "text-ink-2 hover:text-ink"}`}>
           {o.ms === value && <motion.span layoutId={label} className="absolute inset-0 rounded-lg" style={{ background: "color-mix(in srgb, var(--accent) 38%, var(--pane-raised))", boxShadow: "inset 0 1px 0 var(--shine), inset 0 0 0 1px var(--edge)" }} transition={{ type: "spring", stiffness: 480, damping: 32 }} />}
           <span className="relative">{o.label}</span>
         </button>
@@ -382,7 +401,7 @@ export function PowerRail({ power }: { power: Snapshot["power"] }) {
 
 export function Row({ label, hint, error, wide, children }: { label: string; hint?: string; error?: string | null; wide?: boolean; children: ReactNode }) {
   return (
-    <div className={`grid ${wide ? "grid-cols-[1fr_1.4fr]" : "grid-cols-[1fr_230px]"} items-center gap-6 border-t border-edge py-3 last:pb-0 [header+&]:border-0 [header+&]:pt-0`}>
+    <div className={`grid ${wide ? "grid-cols-[1fr_1.4fr]" : "grid-cols-[1fr_230px]"} items-center gap-6 border-t border-edge py-3 first:border-0 first:pt-0 last:pb-0 [header+&]:border-0 [header+&]:pt-0`}>
       <div><p>{label}</p>{hint && <p className="max-w-[60ch] text-[13px] text-ink-3">{hint}</p>}{error && <p role="alert" className="text-[13px]" style={{ color: "var(--bad)" }}>{error}. The old value is still in use.</p>}</div>
       {children}
     </div>

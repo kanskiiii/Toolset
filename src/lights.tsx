@@ -2,7 +2,7 @@ import { Copy, Dices, Hand, Lightbulb, Plus, Power, RefreshCw, RotateCw, X } fro
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, type Effect, type Light, type Lights, type LightStatus } from "./api";
 import type { PageProps } from "./pages";
-import { Pane, Segments, Slider, Toggle } from "./ui";
+import { Pane, Segments, Slider, Toggle, useConfirm } from "./ui";
 
 interface Kind { id: Effect; name: string; about: string; color?: boolean; speed?: boolean; spread?: boolean; alone?: string }
 const GROUPS: { name: string; effects: Kind[] }[] = [
@@ -274,11 +274,19 @@ export function LightsPage({ cfg, save }: PageProps) {
     const { light: all, own } = latest.current;
     set(device ? { own: { ...own, [device.id]: { ...(own[device.id] ?? all), ...c } } } : { light: { ...all, ...c } });
   };
+  const [ask, dialog] = useConfirm();
+  const openRgb = () => ask({
+    title: "Set up OpenRGB?",
+    body: <><p>OpenRGB is a free, open program that knows lights from almost every maker. Windows' package manager downloads it from its authors, about 30 MB, together with two parts it needs: Microsoft's C++ runtime and PawnIO, a driver for reading and lighting parts on the board.</p><p className="mt-2">The app then starts it without a window while it controls your lights, and closes it again. This can take a few minutes. You can remove all of it in Windows' settings.</p></>,
+    action: "Set it up",
+    run: async () => { await api.setupOpenRgb(); set({ openrgb: true, on: true }); },
+  });
   const nothing = status?.looked && devices.length === 0;
   const waiting = devices.filter((d) => !d.ready);
 
   return (
     <>
+      {dialog}
       <section className="pane lights-top">
         <Scene light={light} single={device?.lights === 1} name={EFFECTS.find((e) => e.id === light.effect)!.name} />
         <div className="min-w-0">
@@ -322,14 +330,23 @@ export function LightsPage({ cfg, save }: PageProps) {
           </div>
         )}
         {!status?.looked && <p className="text-ink-2">Looking for lights…</p>}
+        {(nothing || !!status?.others.length || mine.openrgb) && (
+          <div className="stay mt-3 flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1 basis-[340px]">
+              <p className="font-medium">{status?.others.length ? `Parts from ${status.others.join(", ")} found` : "More lights through OpenRGB"}</p>
+              <p className="text-[13px] text-ink-2">{status?.openrgb ? "OpenRGB is connected. What it finds inside the PC is in the list above." : status?.waiting ? "OpenRGB is starting and looks for your lights. This can take a minute." : mine.openrgb ? mine.on ? "OpenRGB didn't answer. Switch it off and on again, or press Look again." : "OpenRGB starts when you turn your lights on." : "The free program OpenRGB reaches lights from almost every maker, also on graphics cards, memory, coolers and older boards. The app can set it up and run it unseen."}</p>
+            </div>
+            {mine.openrgb ? <button className="button press" onClick={() => set({ openrgb: false })}>Stop using OpenRGB</button> : !status?.openrgb && <button className="button main press" onClick={openRgb}>Set up OpenRGB</button>}
+          </div>
+        )}
         <details className="more mt-3" open={nothing || undefined}>
           <summary>A light is missing or doesn't react</summary>
           <div className="max-w-[72ch] space-y-2 pt-3 text-ink-2">
             {mine.on && devices.length > 0 && <p><b className="text-ink">Find out what listens.</b> Press Test beside each light above. It should blink white for six seconds. If none of your fans blink, they aren't connected to the motherboard's lighting header, or their hub isn't handing them over.</p>}
             {status?.asrock && <Toggle label="My fans stay dark" hint="Some ASRock boards are set to no lights on the 3-pin headers, so nothing reaches the fans. This tells the board to use the full length. It is forgotten when the PC loses power, and the app sets it again." value={mine.full_strips} save={async (full_strips) => { set({ full_strips }); return null; }} />}
-            {!!status?.others.length && <p><b className="text-ink">Also in this PC.</b> There are parts from {status.others.join(", ")} here. If they have lights, OpenRGB can reach them, as described below.</p>}
-            <p><b className="text-ink">Which PCs work.</b> Every maker does lighting in its own way. The app reaches Gigabyte motherboards and newer ASRock ones by itself{status?.board ? ` (here: ${status.board})` : ""}, and any case light that supports Windows Dynamic Lighting.</p>
-            <p><b className="text-ink">Asus, MSI, older ASRock, Corsair, NZXT and others.</b> Install the free program OpenRGB, open it and press Start Server in its SDK Server tab. Everything OpenRGB finds inside the PC then shows up here. The app talks to it on this PC only.{status?.openrgb ? " OpenRGB is connected." : ""}</p>
+            <p><b className="text-ink">Which PCs work.</b> Every maker does lighting in its own way. The app reaches Gigabyte, MSI and Asus motherboards, newer ASRock ones and those in Lenovo Legion and HP Omen PCs by itself{status?.board ? ` (here: ${status.board})` : ""}, and any case light that supports Windows Dynamic Lighting.</p>
+            <p><b className="text-ink">Older boards, graphics cards, memory, Corsair, NZXT and others.</b> These need OpenRGB, a free program. Set it up with the button above, or open your own copy and press Start Server in its SDK Server tab. The app talks to it on this PC only.</p>
+            <p><b className="text-ink">One program at a time.</b> Close MSI Center, Armoury Crate, RGB Fusion or iCUE while this app controls your lights. Two programs on one controller fight over it.</p>
             <p><b className="text-ink">Before you plug anything in.</b> Turn the PC off at the wall. A 3-pin 5 V plug goes only into a 3-pin header. The 4-pin one has 12 V, which would destroy those lights.</p>
             <p><b className="text-ink">Still nothing?</b> Copy these details and send them to whoever helps you. They hold the names of your board and its lighting parts, and nothing about you.</p>
             <pre className="selectable whitespace-pre-wrap rounded-xl p-3 text-[12px]" style={{ background: "var(--well)" }} translate="no">{status?.details}</pre>

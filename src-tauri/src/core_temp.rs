@@ -243,7 +243,7 @@ fn clear_tray() -> usize {
 }
 
 /// The top windows of a program, and whether each can be seen.
-fn windows_of(pid: u32) -> Vec<(HWND, bool)> {
+pub fn windows_of(pid: u32) -> Vec<(HWND, bool)> {
     extern "system" fn each(window: HWND, list: LPARAM) -> BOOL {
         let (pid, found) = unsafe { &mut *(list.0 as *mut (u32, Vec<(HWND, bool)>)) };
         let mut owner = 0;

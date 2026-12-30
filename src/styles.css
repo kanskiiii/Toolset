@@ -102,6 +102,10 @@
   &[data-page="lights"] { --light-1: #b02ae0; --light-2: #00a0d8; --light-3: #e0457a; }
   &[data-page="space"] { --light-1: #d6246e; --light-2: #6f49f5; --light-3: #e06a1a; }
   &[data-page="bench"] { --light-1: #2f6bff; --light-2: #a03cf0; --light-3: #00a39a; }
+  &[data-page="programs"] { --light-1: #0f8f6a; --light-2: #2f7bff; --light-3: #a53cf0; }
+  &[data-page="bill"] { --light-1: #c07a10; --light-2: #0a9a74; --light-3: #5a48e0; }
+  &[data-page="crypto"] { --light-1: #d9780c; --light-2: #6a35f5; --light-3: #0a9a74; }
+  &[data-page="screen"] { --light-1: #00a8c8; --light-2: #b02ae0; --light-3: #ff5a5a; }
   &[data-page="settings"] { --light-1: #5a48d8; --light-2: #8a45c8; --light-3: #3a62d0; }
 }
 
@@ -149,7 +153,14 @@ h1, h2 { font-family: var(--font-display); }
 /* The bar slides in from the left edge. Changing its width would lay out the page again on every frame. */
 .meter i { display: block; height: 100%; border-radius: 3px; background: var(--tone); transform: translateX(calc(var(--at) - 100%)); transition: transform 0.25s steps(8); @starting-style { transform: translateX(-100%); } }
 
-.press { transition: background 0.18s, box-shadow 0.25s, transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.press { transition: background 0.18s, box-shadow 0.25s, transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1), scale 0.36s var(--springy); }
+/* A tab comes closer under the pointer, its icon a little more, and the glass over it with both. */
+:root { --springy: cubic-bezier(0.3, 1.6, 0.5, 1); }
+.near { transition: background 0.18s, color 0.2s, scale 0.36s var(--springy); }
+.near .tile { transition: scale 0.36s var(--springy), rotate 0.36s var(--springy); }
+.near:is(:hover, :focus-visible) { scale: 1.04; z-index: 1; }
+.near:is(:hover, :focus-visible) .tile { scale: 1.12; rotate: -4deg; }
+.near:active { scale: 0.97; }
 .press:active { transform: scale(0.97); }
 .button { padding: 7px 15px; border-radius: 11px; background: var(--pane-raised); box-shadow: inset 0 1px 0 var(--shine), inset 0 0 0 1px var(--edge); font-weight: 550; }
 .button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 38%, var(--pane-raised)); }
@@ -208,8 +219,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 @keyframes beat { from { opacity: 0.25; } to { opacity: 0.9; } }
 
 /* The outline under the pointer. It lies above the buttons but lets every click through. */
-.glass { position: absolute; left: 0; top: 0; margin: 0 !important; border-radius: 12px; pointer-events: none; opacity: 0; animation: none !important; will-change: transform; background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02) 48%, rgb(255 255 255 / 0.06)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), inset 0 -1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.3); transition: opacity 0.2s, transform 0.34s cubic-bezier(0.25, 1.25, 0.4, 1); }
-.glass[data-on] { opacity: 1; }
+.glass { position: absolute; left: 0; top: 0; margin: 0 !important; border-radius: 12px; pointer-events: none; opacity: 0; animation: none !important; z-index: 2; background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02) 48%, rgb(255 255 255 / 0.06)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), inset 0 -1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.3); transition: opacity 0.2s, translate 0.34s cubic-bezier(0.25, 1.25, 0.4, 1), scale 0.36s var(--springy); }
+.glass[data-on] { opacity: 1; scale: 1.04; }
 .pane > .glass { border-radius: 16px; }
 :is([data-theme="light"], [data-theme="sakura"], [data-theme="own-light"]) .glass { background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.08) 48%, rgb(255 255 255 / 0.25)); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, rgb(60 30 120 / 0.3)); }
 
@@ -222,7 +233,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 /* A section arrives as one piece, its panes settling one after the other */
 .page > * { animation: settle 0.5s cubic-bezier(0.2, 1.1, 0.3, 1) backwards; }
 .page > :nth-child(2) { animation-delay: 0.06s; } .page > :nth-child(3) { animation-delay: 0.12s; } .page > :nth-child(n + 4) { animation-delay: 0.17s; }
-@keyframes settle { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
+/* From below when the new section is further down the list, from above when it is higher up. */
+@keyframes settle { from { opacity: 0; transform: translateY(calc(var(--way, 1) * 26px)) scale(0.955); } }
 /* A chart is uncovered from old to new */
 .reveal { animation: reveal 0.75s cubic-bezier(0.4, 0, 0.1, 1); }
 @keyframes reveal { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
@@ -546,4 +558,33 @@ button.ends[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .lights { position: relative; width: fit-content; margin: -7px 0 -7px -11px; padding: 8px 12px; border-radius: 999px; background: linear-gradient(180deg, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.07) 46%, rgb(255 255 255 / 0.13)); backdrop-filter: blur(14px) saturate(0.7) brightness(1.15); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 1px rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.17), 0 5px 16px rgb(0 0 0 / 0.26); transition: box-shadow 0.25s, scale 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .lights:hover { scale: 1.05; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), inset 0 -1px 1px rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.28), 0 7px 22px rgb(0 0 0 / 0.32); }
 :is([data-theme="light"], [data-theme="sakura"], [data-theme="own-light"]) .lights { background: linear-gradient(180deg, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.36) 46%, rgb(255 255 255 / 0.6)); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(60 30 120 / 0.16), 0 5px 16px rgb(60 30 120 / 0.18); }
-@media (prefers-reduced-motion: reduce) { .lights:hover { scale: none; } }
+@media (prefers-reduced-motion: reduce) { .lights:hover, .near:is(:hover, :focus-visible), .near:is(:hover, :focus-visible) .tile, .glass[data-on] { scale: none; rotate: none; } }
+
+/* The bill is a till receipt: paper in every theme, torn off at the bottom. */
+.receipt { align-self: start; padding: 26px 24px 38px; color: #23222e; background: linear-gradient(178deg, #ffffff, #eceef5); filter: drop-shadow(0 18px 24px rgb(0 0 0 / 0.35)); --tooth: 9px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%; animation: print 0.6s cubic-bezier(0.2, 0.9, 0.3, 1); transform-origin: top; }
+@keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-14px); } to { clip-path: inset(0 0 0 0); } }
+.bill-day { border-radius: 5px; }
+.bill-day i { display: block; width: 100%; border-radius: 4px 4px 1px 1px; background: linear-gradient(180deg, color-mix(in oklab, var(--rest) 80%, #fff), var(--rest)); transition: height 0.5s var(--springy), filter 0.15s; }
+.bill-day:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.bill-day:hover i { filter: brightness(1.25); }
+.bill-day[data-today="true"] i { background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 80%, #fff), var(--accent)); }
+
+/* The cooler's glass, and small ones to choose from */
+.cooler { position: relative; width: min(100%, 320px); aspect-ratio: 1; margin: 0 auto; border-radius: 13%; overflow: hidden; background: #000; box-shadow: 0 0 0 7px #15161c, 0 0 0 8px rgb(255 255 255 / 0.28), 0 26px 44px -16px rgb(0 0 0 / 0.75); touch-action: none; transition: border-radius 0.4s var(--springy); }
+.cooler[data-round="true"] { border-radius: 50%; }
+.cooler[data-edit="true"] { cursor: grab; } .cooler[data-edit="true"]:active { cursor: grabbing; }
+.grip { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.4); pointer-events: none; }
+.cooler-small { display: block; width: 100%; aspect-ratio: 1; background: #000; box-shadow: 0 0 0 3px #15161c, 0 0 0 4px rgb(255 255 255 / 0.24), 0 14px 22px -12px rgb(0 0 0 / 0.7); }
+.design { display: block; width: 100%; padding: 12px 12px 10px; border-radius: 20px; text-align: center; }
+.design[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.behind { display: block; min-width: 0; padding: 5px 5px 6px; border-radius: 15px; font-size: 12px; text-align: center; box-shadow: inset 0 0 0 1px var(--edge); }
+.behind canvas, .behind-face { display: grid; width: 100%; aspect-ratio: 1.35; object-fit: cover; margin-bottom: 5px; border-radius: 11px; background: var(--well); }
+.behind > span:last-child { display: block; }
+.behind:is([aria-pressed="true"], [data-on="true"]) { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.bubble { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: 13px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
+.bubble[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 36%, var(--pane-raised)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.output { display: flex; width: 100%; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 16px; text-align: left; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
+.output[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.output:is(:hover, :focus-visible) { scale: 1.015; }
+
+.coin[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }

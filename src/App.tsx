@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowDownUp, Blocks, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, Satellite, Minus, Network, Plus, Settings2, Shield, TriangleAlert, X, Zap } from "lucide-react";
+import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, Satellite, Minus, MonitorDot, Network, Plus, ReceiptText, Settings2, Shield, TriangleAlert, X, Zap } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Fragment, Suspense, lazy, useCallback, useEffect, useState, type ComponentType, type CSSProperties } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snapshot } from "./api";
 import { Hardware, Overview, Power, SettingsPage, type PageId, type PageProps } from "./pages";
 import { speak, spoken } from "./lang";
@@ -24,11 +24,15 @@ const PAGES: { id: PageId; name: string; icon: typeof Cpu; tone: string; view: C
   { id: "security", name: "Security", icon: Shield, tone: "#d6455d", ...later(() => import("./security").then((m) => m.SecurityPage)) },
   { id: "hardware", name: "Hardware", icon: Cpu, tone: "#d63a9c", view: Hardware, group: "This PC", live: (s) => (s.cpu.temp == null ? null : degrees(s.cpu.temp)) },
   { id: "power", name: "Power", icon: Zap, tone: "#e06f1a", view: Power, live: (s) => (s.power.total.value == null ? null : `${Math.round(s.power.total.value)} W`) },
+  { id: "bill", name: "Bill", icon: ReceiptText, tone: "#a87408", ...later(() => import("./bill").then((m) => m.BillPage)) },
+  { id: "programs", name: "Programs", icon: AppWindow, tone: "#0f8a5f", ...later(() => import("./programs").then((m) => m.ProgramsPage)) },
   { id: "diagnostics", name: "Diagnostics", icon: HeartPulse, tone: "#0f9f8f", ...later(() => import("./diagnostics").then((m) => m.DiagnosticsPage)) },
   { id: "space", name: "Disk space", icon: Blocks, tone: "#e0503a", ...later(() => import("./space").then((m) => m.SpacePage)) },
   { id: "lights", name: "Lighting", icon: Lightbulb, tone: "#c43ad0", ...later(() => import("./lights").then((m) => m.LightsPage)) },
+  { id: "screen", name: "Cooler screen", icon: MonitorDot, tone: "#0a8fb0", ...later(() => import("./screen").then((m) => m.ScreenPage)) },
   { id: "bench", name: "Test bench", icon: FlaskConical, tone: "#6a5af0", ...later(() => import("./bench").then((m) => m.BenchPage)) },
   { id: "world", name: "OpenWorld", icon: Satellite, tone: "#b8860b", ...later(() => import("./openworld").then((m) => m.OpenWorldPage)), group: "More" },
+  { id: "crypto", name: "Crypto", icon: Bitcoin, tone: "#d9780c", ...later(() => import("./crypto").then((m) => m.CryptoPage)) },
   { id: "reports", name: "Reports", icon: FileText, tone: "#b0459a", ...later(() => import("./reports").then((m) => m.ReportsPage)) },
   { id: "settings", name: "Settings", icon: Settings2, tone: "#77719a", view: SettingsPage },
 ];
@@ -75,6 +79,9 @@ export function App() {
   const [cfg, setCfg] = useState<Settings | null>(null);
   const [{ page, part }, setPlace] = useState<{ page: PageId; part?: string }>({ page: "overview" });
   const go = useCallback((page: PageId, part?: string) => setPlace({ page, part }), []);
+  // Which way the new page comes in.
+  const at = PAGES.findIndex((p) => p.id === page), last = useRef(at), way = useRef(1);
+  if (at !== last.current) [way.current, last.current] = [at > last.current ? 1 : -1, at];
   const [closing, setClosing] = useState(false);
   const warnings = useWarnings(snapshot, cfg);
 
@@ -152,7 +159,7 @@ export function App() {
             {PAGES.map(({ id, name, icon: Icon, tone, group, live, ready }) => (
               <Fragment key={id}>
               {group && <p className="px-2.5 pb-1 pt-3 text-[12px] text-ink-2">{group}</p>}
-              <button onClick={() => go(id)} onPointerEnter={ready} onFocus={ready} aria-current={id === page ? "page" : undefined} className={`press relative flex w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left ${id === page ? "nav-on font-medium" : "text-ink-2 hover:text-ink"}`}>
+              <button onClick={() => go(id)} onPointerEnter={ready} onFocus={ready} aria-current={id === page ? "page" : undefined} className={`press near relative flex w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left ${id === page ? "nav-on font-medium" : "text-ink-2 hover:text-ink"}`}>
                 {id === page && <motion.span layoutId="nav" className="nav-pill absolute inset-0 rounded-xl" transition={{ type: "spring", stiffness: 420, damping: 30 }} />}
                 <span className="tile relative" style={{ "--tone": tone } as CSSProperties}><Icon size={16} aria-hidden /></span><span className="relative">{name}</span>
                 {id === "security" && !!snapshot?.alerts && <span className="badge relative ml-auto tabular-nums" aria-label={`${snapshot.alerts} alerts`}>{snapshot.alerts}</span>}
@@ -178,7 +185,7 @@ export function App() {
                 )}
               </AnimatePresence>
               {snapshot && cfg ? (
-                <Suspense><div className="page space-y-5"><View s={snapshot} inv={inventory} cfg={cfg} save={save} go={go} part={part} /></div></Suspense>
+                <Suspense><div className="page space-y-5" style={{ "--way": way.current } as CSSProperties}><View s={snapshot} inv={inventory} cfg={cfg} save={save} go={go} part={part} /></div></Suspense>
               ) : (
                 <div className="grid h-[60vh] place-items-center text-ink-2" role="status">
                   {fatal ?? <motion.p animate={{ opacity: [0.45, 1, 0.45] }} transition={{ duration: 1.8, repeat: Infinity }}>Reading your hardware…</motion.p>}

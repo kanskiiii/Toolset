@@ -11,5 +11,6 @@ export default defineConfig({
   resolve: { alias: { "said/jsx-runtime": runtime, "said/jsx-dev-runtime": runtime } },
   clearScreen: false,
   server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
-  build: { chunkSizeWarningLimit: 1200 },
+  // The second page is what a cooler's screen shows.
+  build: { chunkSizeWarningLimit: 1200, rollupOptions: { input: ["index.html", "screen.html"] } },
 });

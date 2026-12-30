@@ -1,23 +1,33 @@
+mod controller;
 mod core_temp;
 mod asrock_lights;
+mod asus_lights;
+mod maker_lights;
+mod msi_lights;
+mod msi_more_lights;
 mod autostart;
+mod crypto;
 mod db;
 mod devices;
 mod dirlist;
 mod diagnose;
 mod firewall;
 mod geo;
+mod gigabyte_boards;
 mod gpu;
 mod inventory;
 mod board_lights;
 mod effects;
+mod icons;
 mod lights;
 mod openrgb;
 mod meter;
 mod modules;
 mod net;
 mod power;
+mod programs;
 mod report;
+mod screen;
 mod security;
 mod sensors;
 mod settings;
@@ -45,7 +55,7 @@ use std::net::IpAddr;
 use threats::{Listed, Threats};
 use world::World;
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread;
@@ -122,6 +132,7 @@ struct Core {
     threats: Threats,
     world: World,
     core_temp: core_temp::Companion,
+    screen: screen::Engine,
     lights: lights::Engine,
     /// The last scan of a drive, until the next one or the end of the app.
     space: Mutex<Option<Arc<space::Scan>>>,
@@ -458,6 +469,46 @@ fn get_energy(core: Shared) -> Result<EnergyPeriods, String> {
     lock(&core.db).energy(Local::now().date_naive(), unsaved).map_err(text)
 }
 
+#[derive(Serialize)]
+struct BillDay {
+    day: String,
+    wh: f64,
+    secs: f64,
+    measured: bool,
+}
+
+#[tauri::command(async)]
+fn get_bill(core: Shared) -> Result<Vec<BillDay>, String> {
+    let (est, wall, now) = *lock(&core.unsaved);
+    let today = Local::now().date_naive().to_string();
+    let mut days: Vec<_> = lock(&core.db).energy_days().map_err(text)?.into_iter().map(|(day, wh, secs, measured)| BillDay { day, wh, secs, measured }).collect();
+    if now > 0.0 {
+        if days.last().is_none_or(|d| d.day != today) {
+            days.push(BillDay { day: today, wh: 0.0, secs: 0.0, measured: wall > est });
+        }
+        let last = days.last_mut().expect("one was just added");
+        last.wh += est + wall;
+        last.secs += now;
+    }
+    Ok(days)
+}
+
+/// `head` is the names of the columns in the language of the page.
+#[tauri::command(async)]
+fn save_bill(app: AppHandle, core: Shared, head: Vec<String>) -> Result<String, String> {
+    let (mark, price) = (report::decimal_mark(), lock(&core.settings).price_per_kwh);
+    let number = |v: f64, digits: usize| format!("{v:.digits$}").replace('.', &mark);
+    let mut table = head.iter().map(|h| cell(h)).collect::<Vec<_>>().join(";");
+    for d in get_bill(core.clone())? {
+        let kwh = d.wh / 1000.0;
+        table += &format!("\r\n{};{};{};{}", d.day, number(d.secs / 3600.0, 2), number(kwh, 3), price.map_or(String::new(), |p| number(kwh * p, 2)));
+    }
+    let file = app.path().download_dir().map_err(text)?.join(format!("Ultimate Toolset bill, saved {}.csv", Local::now().format("%Y-%m-%d %H-%M-%S")));
+    std::fs::write(&file, format!("\u{feff}{table}")).map_err(text)?;
+    lock(&core.report).1 = Some(file.clone());
+    Ok(file.display().to_string())
+}
+
 #[tauri::command]
 fn get_settings(core: Shared) -> Settings {
     lock(&core.settings).clone()
@@ -514,6 +565,12 @@ fn find_lights(core: Shared) {
 #[tauri::command]
 fn test_light(core: Shared, id: String) {
     core.lights.test(id);
+}
+
+/// Only after the user agreed to it. The page switches it on afterwards.
+#[tauri::command(async)]
+fn setup_openrgb() -> Result<(), String> {
+    openrgb::install()
 }
 
 #[tauri::command]
@@ -835,6 +892,35 @@ fn dismiss_alert(core: Shared, key: String, dismissed: bool) -> Result<(), Strin
     Ok(())
 }
 
+#[tauri::command(async)]
+fn dismiss_alerts(core: Shared, keys: Vec<String>) -> Result<(), String> {
+    let done = keys.iter().try_for_each(|key| lock(&core.db).dismiss_alert(key, true)).map_err(text);
+    count_alerts(&core);
+    done
+}
+
+#[tauri::command(async)]
+fn get_programs(core: Shared) -> Vec<programs::Running> {
+    let procs = lock(&core.findings).procs.clone();
+    programs::list(procs)
+}
+
+#[tauri::command(async)]
+fn close_programs(which: Vec<programs::Which>, force: bool) -> programs::Closed {
+    programs::close(&which, force)
+}
+
+/// Bare colour dots, so nothing has to be packed for the way to the page. Empty when the program has no icon.
+#[tauri::command(async)]
+fn get_icon(path: String) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(icons::of(&path).unwrap_or_default())
+}
+
+#[tauri::command(async)]
+fn show_program(pid: u32) -> Result<(), String> {
+    pick_out(Path::new(&net::process_path(pid).ok_or("Windows doesn't show where this program is")?))
+}
+
 /// Reads what Windows says about itself. Runs when the Diagnostics page is opened or the button is pressed.
 #[tauri::command(async)]
 fn get_diagnosis(core: Shared) -> Result<diagnose::Diagnosis, String> {
@@ -1032,11 +1118,43 @@ fn data_dir() -> std::io::Result<PathBuf> {
     Ok(dir)
 }
 
+/// The part that draws the window runs with ordinary rights even when the app is an administrator, and those can't write into
+/// Program Files.
+fn webview_dir(app: &AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let beside = data_dir()?.join("webview");
+    Ok(if in_program_files(&beside) { app.path().app_local_data_dir()?.join("webview") } else { beside })
+}
+
+fn in_program_files(dir: &Path) -> bool {
+    let dir = dir.to_string_lossy().to_lowercase();
+    ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"].iter().filter_map(|v| std::env::var(v).ok()).any(|p| dir.starts_with(&format!(r"{}\", p.to_lowercase())))
+}
+
 fn build_window(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let theme = window_theme(&lock(&app.state::<Arc<Core>>().settings));
-    let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?.data_directory(data_dir()?.join("webview")).theme(Some(theme)).build()?;
+    let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?.data_directory(webview_dir(app)?).theme(Some(theme)).build()?;
     pause_when_minimised(&window);
+    let app = app.clone();
+    window.on_window_event(move |event| {
+        // Then a cooler's screen still has a window of its own, so the app isn't told to end.
+        if let WindowEvent::Destroyed = event
+            && app.state::<Arc<Core>>().screen.is_on()
+        {
+            stay(&app);
+        }
+    });
     Ok(())
+}
+
+/// Only the icon by the clock is left.
+fn stay(app: &AppHandle) {
+    // Up to a hundred megabytes that only the page needs.
+    if let Some(scan) = lock(&app.state::<Arc<Core>>().space).take() {
+        scan.stop();
+    }
+    if let Some(tray) = app.tray_by_id("tray") {
+        let _ = tray.set_visible(true);
+    }
 }
 
 /// Brings the window to the front, or back if only the icon by the clock was left.
@@ -1082,6 +1200,7 @@ pub fn run() {
                 threats: Threats::new(dir.join("threats")),
                 world: World::default(),
                 core_temp: Default::default(),
+                screen: screen::Engine::open(&dir),
                 lights: Default::default(),
                 space: Mutex::default(),
                 downloading: Mutex::default(),
@@ -1116,6 +1235,7 @@ pub fn run() {
                 thread::spawn(move || drop(core.core_temp.start()));
             }
             core.lights.want(lock(&core.settings).lights.clone());
+            screen::apply(app.handle());
             let for_lights = core.clone();
             core.lights.start(move || for_lights.board().map(String::from));
             thread::spawn(move || security_watch(for_watch));
@@ -1140,6 +1260,7 @@ pub fn run() {
             show_space,
             find_lights,
             get_lights,
+            setup_openrgb,
             test_light,
             draw_light,
             save_settings,
@@ -1160,6 +1281,22 @@ pub fn run() {
             get_rain,
             get_security,
             dismiss_alert,
+            dismiss_alerts,
+            get_programs,
+            close_programs,
+            show_program,
+            get_icon,
+            get_bill,
+            save_bill,
+            crypto::get_coins,
+            crypto::get_coins_of,
+            crypto::find_coins,
+            crypto::get_coin_days,
+            crypto::get_coin_market,
+            screen::get_screen,
+            screen::save_screen,
+            screen::get_screen_view,
+            screen::screen_frame,
             get_firewall,
             switch_rule,
             block,
@@ -1176,15 +1313,9 @@ pub fn run() {
             // The window is gone, and with it most of the memory. Moving lights still need someone to move them.
             if let RunEvent::ExitRequested { code: None, api, .. } = &event {
                 let core = app.state::<Arc<Core>>();
-                if lock(&core.settings).keep_lights && core.lights.needs_app() {
+                if core.screen.is_on() || lock(&core.settings).keep_lights && core.lights.needs_app() {
                     api.prevent_exit();
-                    // Up to a hundred megabytes that only the page needs.
-                    if let Some(scan) = lock(&core.space).take() {
-                        scan.stop();
-                    }
-                    if let Some(tray) = app.tray_by_id("tray") {
-                        let _ = tray.set_visible(true);
-                    }
+                    stay(app);
                 }
             }
             if let RunEvent::Exit = event {

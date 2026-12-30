@@ -426,6 +426,14 @@ impl Db {
         self.0.execute("UPDATE alerts SET dismissed = ?2 WHERE key = ?1", params![key, dismissed]).map(drop)
     }
 
+    /// Every day with recorded energy: the day, watt hours, seconds, and whether a smart plug measured it.
+    pub fn energy_days(&self) -> Result<Vec<(String, f64, f64, bool)>> {
+        self.0
+            .prepare("SELECT day, est_wh + wall_wh, secs, wall_wh > est_wh FROM energy_daily ORDER BY day")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect()
+    }
+
     pub fn save_devices(&mut self, found: &[Found], now: i64, scan: bool) -> Result<()> {
         let tx = self.0.transaction()?;
         // Between scans Windows may know only some of a device's addresses, so the scanned ones are kept.

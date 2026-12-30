@@ -50,7 +50,7 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
     if out.len() as u64 > MOST { Err("The answer is larger than expected".into()) } else { Ok(out) }
 }
 
-fn fetch_json(url: &str) -> Result<Value, String> {
+pub fn fetch_json(url: &str) -> Result<Value, String> {
     serde_json::from_slice(&fetch(url)?).map_err(|_| "The source sent something unreadable".to_string())
 }
 

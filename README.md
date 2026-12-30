@@ -14,15 +14,18 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 ![The overview: power, temperatures, load and drives at a glance](docs/pictures/overview.jpg)
 
-## What is new in 0.5
+## What is new in 0.6
 
-- **Tabs on the left or on the right**, together with the window buttons. Choose in Settings, Appearance.
-- **Test each light**, with help on the page when lights don't react.
-- **Brightness rises gently** instead of jumping, and a single light stays steady while the fans spin.
-- **Less work for your PC** on the world map and on Lighting.
-- **Core Temp starts again** if it got stuck, so the CPU temperature comes back (0.5.1).
+- **Bill:** what your PC's electricity costs per month, quarter and year, and how long you used it.
+- **Programs:** everything that runs, with buttons to close it or force it to close.
+- **Cooler screen:** moving designs with your temperatures for coolers with a screen, or make your own.
+- **Crypto:** prices of every coin on CoinGecko, with graphs and your own list.
+- **Lights on many more PCs:** MSI, Asus, Lenovo Legion and HP Omen, and OpenRGB set up with one button for the rest.
+- **It opens from Program Files too.** Installed there, it stopped with a message from Microsoft Edge.
 
-![Settings with the tabs and window buttons on the right](docs/pictures/right-side.jpg)
+![The cooler screen page with moving designs to choose from](docs/pictures/cooler-screen.jpg)
+
+![The crypto page with the price of Bitcoin over a week](docs/pictures/crypto.jpg)
 
 Everything that changed, version by version, is in the [changelog](CHANGELOG.md).
 
@@ -61,6 +64,10 @@ If your lights don't change, hold the LED button on your case for 5 seconds. On 
 | **Devices** | What is on your home network, scanned when you open the page |
 | **Traffic** | Which app uses the connection, and how much each day |
 | **World map** | Where your PC connects to |
+| **Programs** | What runs right now, how much it uses, and buttons to close it |
+| **Bill** | The cost of your PC by month, quarter and year, also as a table for Excel |
+| **Cooler screen** | 12 moving designs, your own pictures and readings, on a cooler with a screen |
+| **Crypto** | Prices, graphs and a list of your coins |
 | **Security** | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
 | **Diagnostics** | A health check of heat, drives, crashes and updates |
 | **Test bench** | Tests for the keyboard, mouse, screen and sound |
@@ -71,6 +78,10 @@ The app speaks English, Polish and Russian. The setup window is in English. Ther
 ![The overview in English, Polish and Russian](docs/pictures/languages.jpg)
 
 ![Eight themes and one of your own](docs/pictures/themes.jpg)
+
+The tabs and window buttons can also be on the right.
+
+![Settings with the tabs and window buttons on the right](docs/pictures/right-side.jpg)
 
 ## Installing
 
@@ -86,7 +97,8 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 
 - Made for and tested on one Windows 11 PC. Other PCs may show less. Tell me in [Issues](https://github.com/kanskiiii/Toolset/issues).
 - **Graphics cards:** NVIDIA, AMD and Intel. Power is read on NVIDIA and AMD cards. AMD and Intel support is new and hasn't been tried on real cards yet.
-- **Lights:** Gigabyte boards with an ITE lighting controller are reached directly. So are newer ASRock boards with Polychrome RGB over USB, which is experimental: on the one real board tried so far, the lights didn't react yet. Other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which hasn't been tried on real hardware yet.
+- **Lights:** tried on one Gigabyte board, where they work. By their makers' lighting controllers the app also reaches other Gigabyte boards, MSI, Asus, newer ASRock boards, and Lenovo Legion and HP Omen PCs. None of those has been confirmed on a real PC yet, and on the one ASRock board tried, the lights didn't react. Older boards, graphics cards, memory and other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which the app can set up for you.
+- **Cooler screens:** Corsair, Lian Li and some Thermalright screens over USB, NZXT Kraken through NZXT CAM, and any small screen that Windows sees as a monitor. None has been tried on a real cooler yet, so please tell me how it goes.
 - **Not available:** fan speeds, and motherboard and drive power. Windows offers no reading for them without a kernel driver, or at all.
 
 ## What the numbers mean
@@ -107,7 +119,11 @@ Nothing about you or your PC is uploaded. The app makes one request to the inter
 - **Location data:** a download of about 65 MB from download.db-ip.com. Your connections are never sent.
 - **Threat list:** a small download from www.spamhaus.org.
 - **OpenWorld**, for a layer you turn on, while its page is open: OpenSky Network, Digitraffic, Open-Meteo, RainViewer, USGS and NASA. They see your IP address, and NASA and RainViewer see which part of the map you look at. With **Countries and networks** on, the country you click goes to the World Bank, RIPE NCC and PeeringDB. An address or network number you type into the search goes to RIPE NCC.
+- **Crypto**, while its page is open: CoinGecko. It sees your IP address, your currency and which coins you look at.
+- **OpenRGB**, if you agree to set it up: winget downloads it from its authors.
 - **The installer** contacts winget and alcpu.com if you agree to Core Temp. Core Temp may look for its own updates.
+
+The screen of an NZXT Kraken gets its picture from an address that only your own PC can open, and only while you have it turned on.
 
 Reports are saved only when you press a button. They can hold your computer's name, addresses and programs, so read one before you share it.
 
@@ -133,4 +149,4 @@ The Rust code in `src-tauri/src` reads the PC, and the React code in `src` draws
 
 ## Licence
 
-[MIT](LICENSE). The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. Core Temp belongs to its author and isn't part of this project.
+[MIT](LICENSE). The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. How lighting controllers and cooler screens want to be spoken to was learned from the [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), [liquidctl](https://github.com/liquidctl/liquidctl), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub), lian-li-linux and thermalright-lcd-control projects. Thank you. Core Temp belongs to its author and isn't part of this project.

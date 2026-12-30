@@ -1,3 +1,4 @@
+import type { Design, Values } from "./screen-draw";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
@@ -42,6 +43,11 @@ export interface Signature { state: "signed" | "unsigned" | "changed" | "untrust
 export interface Proc {
   pid: number; parent: number | null; name: string; path: string | null; cpu: number; memory: number; started: number; signature: Signature; ports: number[];
 }
+/** `window`: it has a window to close. `keep` says why it can't be closed from here. */
+export interface Running extends Proc { window: boolean; keep: "windows" | "self" | null }
+/** `asked` are still open, maybe to ask about saving. */
+export interface Closed { closed: number; asked: number; problems: string[] }
+export interface BillDay { day: string; wh: number; secs: number; measured: boolean }
 export interface Security {
   alerts: Alert[]; procs: Proc[];
   events: { t: number; started: boolean; pid: number; name: string; path: string | null; parent: string | null }[];
@@ -136,16 +142,28 @@ export type Effect = "off" | "steady" | "breathing" | "flashing" | "double_flash
 /** `more` are the colours after the first. `length` is after how many lights a pattern starts again. */
 export interface Light { effect: Effect; color: string; more: string[]; brightness: number; speed: number; length: number; reverse: boolean }
 /** `own` goes by the id of the device. One that isn't there follows `light`. */
-export interface Lights { on: boolean; together: boolean; light: Light; own: Record<string, Light>; full_strips: boolean }
+export interface Lights { on: boolean; together: boolean; light: Light; own: Record<string, Light>; full_strips: boolean; openrgb: boolean }
 /** `file` is null for a folder and for the small files together. `care` says who it belongs to. */
 export interface Block { dir: number; file: number | null; name: string; /** What it takes on the drive, and how long it is. */ size: number; length: number; files: number; folders: number; kind: number; what: "folder" | "file" | "small"; care: "none" | "windows" | "programs"; inside: Block[]; place: string | null }
 export interface Space { drive: string; used: number; root: Block; path: [number, string][]; kinds: number[]; scanned: number; files: number; folders: number; closed: number; /** Bytes of files that have a second name. */ twice: number; secs: number; done: boolean; stopped: boolean; now: string }
 export interface Ending { ending: string; about: string; size: number; files: number }
-export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; calm: boolean; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; problem: string | null; others: string[]; asrock: boolean; details: string }
+export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; calm: boolean; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; waiting: boolean; problem: string | null; others: string[]; asrock: boolean; details: string }
+export interface Priced<T> { at: number; data: T; problem: string | null }
+/** Changes are in percent. `best` is the highest price ever, `most` how many there can be. */
+export interface Coin {
+  id: string; symbol: string; name: string; rank: number | null; price: number | null; cap: number | null; volume: number | null; hour: number | null; day: number | null; week: number | null;
+  high: number | null; low: number | null; best: number | null; best_at: string | null; logo: string | null; supply: number | null; most: number | null; line: number[] | null;
+}
+/** `to` is the id of an output. `turn` is in degrees. */
+export interface ScreenConfig { on: boolean; to: string; turn: 0 | 90 | 180 | 270; round: boolean; design: string; own: Design[] }
+export interface ScreenOutput { id: string; name: string; about: string; width: number; height: number; kind: "usb" | "monitor" | "web" }
+export interface ScreenState { config: ScreenConfig; outputs: ScreenOutput[]; kraken: boolean; problem: string | null; address: string | null }
+/** `version` changes with the design, which is only sent when the page has an older one. */
+export interface ScreenView { version: number; design: string; own: Design | null; turn: number; width: number; height: number; format: "jpeg" | "rgb565" | null; values: Values }
 export interface Settings {
   language: Language; auto_scan: boolean;
   theme: ThemeId; right_side: boolean; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
-  start_core_temp: boolean; check_updates: boolean; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
+  start_core_temp: boolean; check_updates: boolean; coins: string[]; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
   warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number;
 }
 export type EnergyPeriods = Record<"today" | "week" | "month", Energy>;
@@ -175,6 +193,7 @@ export const api = {
   showSpace: (dir: number, file: number | null) => invoke<void>("show_space", { dir, file }),
   testLight: (id: string) => invoke<void>("test_light", { id }),
   findLights: () => invoke<void>("find_lights"),
+  setupOpenRgb: () => invoke<void>("setup_openrgb"),
   lights: () => invoke<LightStatus>("get_lights"),
   drawLight: (light: Light, lights: number, from: number, frames: number) => invoke<ArrayBuffer>("draw_light", { light, lights, from, frames }),
   deleteHistory: () => invoke<void>("delete_history"),
@@ -193,6 +212,22 @@ export const api = {
   rainTile: (path: string, z: number, x: number, y: number) => invoke<ArrayBuffer>("get_rain", { path, z, x, y }),
   security: () => invoke<Security>("get_security"),
   dismiss: (key: string, dismissed: boolean) => invoke<void>("dismiss_alert", { key, dismissed }),
+  dismissAll: (keys: string[]) => invoke<void>("dismiss_alerts", { keys }),
+  programs: () => invoke<Running[]>("get_programs"),
+  icon: (path: string) => invoke<ArrayBuffer>("get_icon", { path }),
+  closePrograms: (which: { pid: number; started: number }[], force: boolean) => invoke<Closed>("close_programs", { which, force }),
+  showProgram: (pid: number) => invoke<void>("show_program", { pid }),
+  bill: () => invoke<BillDay[]>("get_bill"),
+  saveBill: (head: string[]) => invoke<string>("save_bill", { head }),
+  coins: (page: number) => invoke<Priced<Coin[]>>("get_coins", { page }),
+  coinsOf: (ids: string[]) => invoke<Priced<Coin[]>>("get_coins_of", { ids }),
+  findCoins: (text: string) => invoke<Priced<Coin[]>>("find_coins", { text }),
+  coinDays: (id: string, days: number) => invoke<Priced<[number, number][]>>("get_coin_days", { id, days }),
+  coinMarket: () => invoke<Priced<{ coins: number | null; cap: number | null; volume: number | null; change: number | null; bitcoin: number | null; ether: number | null }>>("get_coin_market"),
+  screen: () => invoke<ScreenState>("get_screen"),
+  saveScreen: (config: ScreenConfig) => invoke<ScreenState>("save_screen", { config }),
+  screenView: (have: number) => invoke<ScreenView>("get_screen_view", { have }),
+  screenFrame: (picture: Uint8Array) => invoke<void>("screen_frame", picture),
   firewall: () => invoke<Firewall>("get_firewall"),
   switchRule: (id: string, on: boolean) => invoke<void>("switch_rule", { id, on }),
   block: (what: { path: string } | { ip: string }) => invoke<void>("block", what),
