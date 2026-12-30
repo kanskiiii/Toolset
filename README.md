@@ -22,6 +22,8 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 - **Less work for your PC** on the world map and on Lighting.
 - **Core Temp starts again** if it got stuck, so the CPU temperature comes back (0.5.1).
 
+![Settings with the tabs and window buttons on the right](docs/pictures/right-side.jpg)
+
 Everything that changed, version by version, is in the [changelog](CHANGELOG.md).
 
 ## A quick tour
@@ -42,7 +44,9 @@ Live temperatures, load, clocks and memory, with the real name and model of each
 
 **Lighting** gives the lights inside your PC colours and moving effects. They can start with Windows and keep going when the window is closed.
 
-![The lighting page with a spinning effect](docs/pictures/lighting.jpg)
+If your lights don't change, hold the LED button on your case for 5 seconds. On many cases that hands the fans over to the motherboard, as long as the fan hub has a cable to its 3-pin lighting header.
+
+![The lighting page with a spinning effect, and a green note about the LED button on the case](docs/pictures/lighting.jpg)
 
 ### Watch the world
 
