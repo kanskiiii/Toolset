@@ -20,6 +20,7 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 - **Hacks and leaks:** companies that were hacked and what got out, plus news about ransomware, AI attacks, scams and holes to patch.
 - **News without waiting:** it loads after the start and every hour, so both news pages are ready when you open them.
+- **New bars and dials:** the power bar is one glowing tube, and temperatures are dials of small lights.
 
 ### And from 0.7
 

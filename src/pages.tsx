@@ -275,7 +275,7 @@ export function Hardware({ s, inv, cfg, part: start }: PageProps) {
               <div className="flex h-32 min-w-0 flex-1 items-end gap-1" role="img" aria-label={`Load of ${s.cpu.cores.length} threads, ${percent(s.cpu.usage)} overall`}>
                 {s.cpu.cores.map((c, i) => (
                   <div key={i} title={`Thread ${i}: ${percent(c)}`} className="flex h-full flex-1 items-end rounded" style={{ background: "color-mix(in srgb, var(--cpu) 14%, transparent)" }}>
-                    <div className="w-full rounded-t" style={{ height: `${Math.max(2, c)}%`, background: "var(--cpu)", transition: "height .5s cubic-bezier(.22,1,.36,1)" }} />
+                    <div className="core" style={{ height: `${Math.max(2, c)}%` }} />
                   </div>
                 ))}
               </div>

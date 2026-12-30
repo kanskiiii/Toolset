@@ -76,7 +76,7 @@ function Errors({ list }: { list: Problem[] | null }) {
               <span className="w-14 shrink-0 text-right font-display text-[19px] font-semibold tabular-nums">{e.count}×</span>
               <span className="min-w-0 flex-1">
                 <span translate={e.meaning || !e.message ? undefined : "no"} className="block truncate font-medium">{e.about ? `${e.about}: ` : ""}{e.meaning ?? (e.message || "Windows has no description for this one.")}</span>
-                <span className="block h-1 rounded-full" style={{ width: `${Math.max(1.5, (e.count / most) * 100)}%`, background: "var(--low)", margin: "5px 0" }} aria-hidden />
+                <span className="meter my-1.5 block" style={{ "--tone": "var(--low)", "--at": `${Math.max(1.5, (e.count / most) * 100)}%` } as CSSProperties} aria-hidden><i /></span>
                 <span className="block truncate text-[13px] text-ink-3">{e.source}, number {e.id}</span>
               </span>
               <span className="whitespace-nowrap text-[13px] tabular-nums text-ink-2">{when(e.last)}</span>

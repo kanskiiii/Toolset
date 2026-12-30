@@ -1,5 +1,13 @@
 # What is new
 
+## 0.8.1
+
+**Better**
+- **The power bar is one glowing tube:** the colours flow into each other, each part shows its percentage, and energy moves through it
+- **Temperature dials** made of small lights that go from cool blue to red, where your warning is set
+- **All other bars, rings and sliders** have richer colours, a bright end and a smooth start
+- **Supply losses** are orange now, so they are easy to tell from the purple part next to them
+
 ## 0.8.0
 
 **New**

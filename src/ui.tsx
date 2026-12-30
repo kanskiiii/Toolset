@@ -1,6 +1,6 @@
 import { CircleHelp, Gauge, Sigma, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { api, watts, type Point, type Reading, type Snapshot, type Source } from "./api";
 import { t } from "./lang";
 
@@ -64,10 +64,14 @@ export function Slider({ label, value, min, max, unit, tone = "accent", now, dis
 export const severity = (left: number) => (left >= 80 ? "good" : left >= 50 ? "fair" : left >= 20 ? "low" : "bad");
 
 export function Ring({ value, tone, label }: { value: number; tone: string; label: string }) {
-  const pct = Math.min(100, Math.max(0, value)), length = 2 * Math.PI * 38;
+  const pct = Math.min(100, Math.max(0, value)), length = 2 * Math.PI * 38, id = useId();
   return (
-    <div className="life relative size-24 shrink-0" style={{ "--tone": `var(--${tone})` } as React.CSSProperties} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-      <svg viewBox="0 0 92 92" aria-hidden><circle cx="46" cy="46" r="38" stroke="var(--well)" />{pct > 0 && <circle className="arc" cx="46" cy="46" r="38" strokeDasharray={`${(pct / 100) * length} ${length}`} />}</svg>
+    <div className="life relative size-24 shrink-0" style={{ "--tone": `var(--${tone})`, "--turn": `${pct / 100}turn` } as React.CSSProperties} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+      <svg viewBox="0 0 92 92" aria-hidden>
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="46" y1="4" x2="46" y2="88"><stop className="from" /><stop className="to" offset="1" /></linearGradient>
+        <circle cx="46" cy="46" r="38" stroke="var(--well)" />
+        {pct > 0 && <><circle className="arc" cx="46" cy="46" r="38" style={{ stroke: `url(#${id})` }} strokeDasharray={`${(pct / 100) * length} ${length}`} /><g className="tip"><circle cx="46" cy="8" r="2.6" /></g></>}
+      </svg>
       <span className="absolute inset-0 grid place-items-center font-display text-[21px] font-semibold tabular-nums">{Math.round(pct)}%</span>
     </div>
   );
@@ -141,6 +145,16 @@ export function useIdle() {
 const HEAT = { good: { word: "Cool", beat: 4 }, fair: { word: "Warm", beat: 3 }, low: { word: "Hot", beat: 1.8 }, bad: { word: "Too hot", beat: 0.9 } };
 
 /** 0 to 100 °C round the circle. It turns red at the user's warning level, and glows faster the hotter it gets. */
+const TICKS = Array.from({ length: 50 }, (_, i) => i * 2);
+/** The colour of a temperature on the dial: cool, then through green, yellow and orange to red where the warning is. */
+function heatAt(t: number, warn: number) {
+  const stops: [number, string][] = [[0, "cool"], [warn - 40, "good"], [warn - 28, "fair"], [warn - 13, "low"], [warn, "bad"]];
+  const i = stops.findIndex(([at]) => t < at);
+  if (i < 1) return `var(--${i ? "bad" : "cool"})`;
+  const [a, from] = stops[i - 1], [b, to] = stops[i];
+  return `color-mix(in oklab, var(--${from}), var(--${to}) ${Math.round(((t - a) / (b - a)) * 100)}%)`;
+}
+
 export function TempRing({ temp, warn, label, missing = <>Open Core Temp<br />to see it</> }: { temp: number | null; warn: number; label: string; missing?: ReactNode }) {
   const idle = useIdle();
   const t = temp ?? 0;
@@ -149,8 +163,7 @@ export function TempRing({ temp, warn, label, missing = <>Open Core Temp<br />to
     <div className={`temp relative grid size-40 shrink-0 place-items-center ${idle ? "idle" : ""}`} style={{ "--tone": `var(--${heat})`, "--beat": `${HEAT[heat].beat}s` } as React.CSSProperties} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={temp == null ? undefined : Math.round(t)} aria-valuetext={temp == null ? "No reading" : `${Math.round(t)} °C, ${HEAT[heat].word}`}>
       {temp != null && <span className="glow" aria-hidden />}
       <svg viewBox="0 0 160 160" className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx="80" cy="80" r="66" fill="none" stroke="var(--well)" strokeWidth="13" />
-        {temp != null && <circle className="arc" cx="80" cy="80" r="66" fill="none" strokeWidth="13" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.min(100, t)} 200`} />}
+        {TICKS.map((at, i) => <line key={at} className="tick" data-on={temp != null && t > at} data-now={temp != null && t > at && t <= at + 2} x1="146" x2="153" y1="80" y2="80" transform={`rotate(${at * 3.6 + 3.6} 80 80)`} style={{ "--i": i, stroke: heatAt(at, warn) } as CSSProperties} />)}
       </svg>
       <span className="relative text-center">
         {temp == null ? <span className="text-[13px] text-ink-2">{missing}</span> : <><span className="block font-display text-[38px] font-semibold leading-none tabular-nums"><Rolling value={t} format={(v) => `${Math.round(v ?? 0)}°`} /></span><span className="mt-1 block text-[13px] text-ink-2">{HEAT[heat].word}</span></>}
@@ -342,7 +355,7 @@ export function parts(p: Snapshot["power"]): Part[] {
   const estimated = (value: number, reason: string): Reading => ({ value, source: "estimated", reason });
   if (p.allowance_w != null && p.loss_w != null) {
     list.push({ name: "Other parts", tone: "rest", reading: estimated(p.allowance_w, "Your allowance for the board, memory, drives and fans") });
-    list.push({ name: "Supply losses", tone: "loss", reading: estimated(p.loss_w, "Heat lost in the power supply, from the efficiency you set") });
+    list.push({ name: "Supply losses", tone: "heat", reading: estimated(p.loss_w, "Heat lost in the power supply, from the efficiency you set") });
   } else if (p.total.value != null) {
     const rest = p.total.value - (p.cpu_package.value ?? 0) - (p.gpu_board.value ?? 0);
     if (rest > 0) list.push({ name: "Everything else", tone: "rest", reading: estimated(rest, "Wall reading minus the measured CPU and GPU power") });
@@ -359,7 +372,7 @@ export function PowerRail({ power }: { power: Snapshot["power"] }) {
 
   useEffect(() => {
     if (!flow.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    run.current = flow.current.animate([{ transform: "translateX(-100%)", easing: "steps(36)" }, { transform: "translateX(300%)", offset: 0.4 }, { transform: "translateX(300%)" }], { duration: 6000, iterations: Infinity });
+    run.current = flow.current.animate([{ transform: "translateX(-100%)", easing: "steps(72)" }, { transform: "translateX(300%)", offset: 0.4 }, { transform: "translateX(300%)" }], { duration: 6000, iterations: Infinity });
     // No point animating a window nobody is looking at.
     const focus = () => (document.hasFocus() ? run.current?.play() : run.current?.pause());
     addEventListener("focus", focus);
@@ -378,20 +391,20 @@ export function PowerRail({ power }: { power: Snapshot["power"] }) {
   return (
     <div>
       <div className="rail" role="list" aria-label="Power by component">
-        {list.map((p) => {
+        {list.map((p, i) => {
           const share = Math.round((p.reading.value! / sum) * 100);
           return (
-            <div key={p.name} role="listitem" tabIndex={0} className="part" style={{ flex: `${p.reading.value} 1 0`, backgroundColor: `var(--${p.tone})` }} title={`${p.name}: ${watts(p.reading.value)}, ${share}%. ${p.reading.reason ?? "Read from a sensor"}`} aria-label={`${p.name}, ${watts(p.reading.value)}, ${share} percent, ${p.reading.source}`} />
+            <div key={p.name} role="listitem" tabIndex={0} className="part" style={{ flexGrow: p.reading.value, "--tone": `var(--${p.tone})`, "--next": list[i + 1] && `var(--${list[i + 1].tone})` } as CSSProperties} title={`${p.name}: ${watts(p.reading.value)}, ${share}%. ${p.reading.reason ?? "Read from a sensor"}`} aria-label={`${p.name}, ${watts(p.reading.value)}, ${share} percent, ${p.reading.source}`}><b aria-hidden translate="no">{share}%</b></div>
           );
         })}
         <div className="current" aria-hidden><i ref={flow} /></div>
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-7 gap-y-1.5">
+      <ul className="mt-4 flex flex-wrap gap-x-7 gap-y-1.5">
         {list.map((p) => (
           <li key={p.name} className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full" style={{ background: `var(--${p.tone})` }} aria-hidden />
+            <span className="hue" style={{ "--tone": `var(--${p.tone})` } as CSSProperties} aria-hidden />
             <span className="text-ink-2">{p.name}</span>
-            <span className="tabular-nums">{watts(p.reading.value)}</span>
+            <span className="font-semibold tabular-nums">{watts(p.reading.value)}</span>
           </li>
         ))}
       </ul>
