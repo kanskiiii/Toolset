@@ -1,4 +1,5 @@
 mod controller;
+mod capture;
 mod core_temp;
 mod asrock_lights;
 mod asus_lights;
@@ -6,16 +7,20 @@ mod maker_lights;
 mod msi_lights;
 mod msi_more_lights;
 mod autostart;
+mod chime;
 mod crypto;
 mod db;
 mod devices;
 mod dirlist;
 mod diagnose;
+mod gear;
+mod line;
 mod firewall;
 mod geo;
 mod gigabyte_boards;
 mod gpu;
 mod inventory;
+mod bluetooth_lights;
 mod board_lights;
 mod effects;
 mod icons;
@@ -24,10 +29,13 @@ mod openrgb;
 mod meter;
 mod modules;
 mod net;
+mod news;
+mod ports;
 mod power;
 mod programs;
 mod report;
 mod screen;
+mod screen_usb;
 mod security;
 mod sensors;
 mod settings;
@@ -127,6 +135,8 @@ struct Core {
     plug: Mutex<Option<(Instant, Result<f64, String>)>>,
     inventory: OnceLock<Inventory>,
     net: Net,
+    capture: capture::Capture,
+    ports: ports::Scanner,
     scanning: Mutex<()>,
     geo: Geo,
     threats: Threats,
@@ -280,6 +290,7 @@ fn sampler(app: AppHandle, core: Arc<Core>) {
     let mut last = Instant::now();
     let mut pruned: Option<Instant> = None;
     let mut first = true;
+    let mut limits = chime::Watch::default();
     sensors.drives = reading.join().unwrap_or_default();
 
     loop {
@@ -387,6 +398,9 @@ fn sampler(app: AppHandle, core: Arc<Core>) {
             storage_error: storage_error.clone(),
         };
         let _ = app.emit("snapshot", &snapshot);
+        if limits.look(&point, &snapshot.volumes, &cfg) && cfg.warn_sound {
+            chime::ring();
+        }
         *lock(&core.latest) = Some(snapshot);
     }
 }
@@ -556,6 +570,12 @@ fn tray_menu(app: &AppHandle, language: &str) -> tauri::Result<Menu<tauri::Wry>>
 }
 
 /// Searches for lights again. Changes none of them.
+/// Only when the user presses the button. Nothing is paired or changed.
+#[tauri::command(async)]
+fn find_bluetooth_lights() -> Result<Vec<bluetooth_lights::Strip>, String> {
+    bluetooth_lights::search()
+}
+
 #[tauri::command]
 fn find_lights(core: Shared) {
     core.lights.look();
@@ -953,6 +973,62 @@ fn diagnosis(core: &Core) -> Result<diagnose::Diagnosis, String> {
     Ok(d)
 }
 
+/// Pings the router, Cloudflare and Google, and looks up five names. Only when the user presses the button.
+#[tauri::command(async)]
+fn test_line() -> line::Test {
+    line::test()
+}
+
+/// Knocks on ports of devices on the user's own home network. Refuses every other address.
+#[tauri::command(async)]
+fn start_ports(core: Shared, addresses: Vec<std::net::Ipv4Addr>, reach: ports::Reach) -> Result<(), String> {
+    core.ports.start(addresses, reach)
+}
+
+#[tauri::command(async)]
+fn stop_ports(core: Shared) {
+    core.ports.stop();
+}
+
+#[tauri::command(async)]
+fn get_ports(core: Shared) -> ports::View {
+    core.ports.view()
+}
+
+/// Reads packets on this PC only. `contents` is set only after the user agreed to it in a dialog.
+#[tauri::command(async)]
+fn start_packets(core: Shared, contents: bool) -> Result<(), String> {
+    core.capture.start(contents)
+}
+
+#[tauri::command(async)]
+fn stop_packets(core: Shared) {
+    core.capture.stop();
+}
+
+#[tauri::command(async)]
+fn clear_packets(core: Shared) {
+    core.capture.clear();
+}
+
+#[tauri::command(async)]
+fn get_packets(core: Shared, filter: String) -> capture::View {
+    core.capture.view(&core.net, &filter)
+}
+
+#[tauri::command(async)]
+fn get_packet(core: Shared, n: u64) -> Option<capture::Detail> {
+    core.capture.detail(n)
+}
+
+#[tauri::command(async)]
+fn save_packets(app: AppHandle, core: Shared, filter: String) -> Result<String, String> {
+    let made = core.capture.save(&filter)?;
+    let file = app.path().download_dir().map_err(text)?.join(format!("Ultimate Toolset packets, {}.pcapng", Local::now().format("%Y-%m-%d %H-%M-%S")));
+    std::fs::write(&file, made).map_err(text)?;
+    Ok(file.display().to_string())
+}
+
 #[tauri::command(async)]
 fn open_tool(name: String) -> Result<(), String> {
     diagnose::open(&name)
@@ -1195,6 +1271,8 @@ pub fn run() {
                 plug: Mutex::default(),
                 inventory: OnceLock::new(),
                 net: Net::start(),
+                capture: Default::default(),
+                ports: Default::default(),
                 scanning: Mutex::default(),
                 geo: Geo::new(dir.join("geo")),
                 threats: Threats::new(dir.join("threats")),
@@ -1258,7 +1336,9 @@ pub fn run() {
             get_space_endings,
             get_space_path,
             show_space,
+            test_line,
             find_lights,
+            find_bluetooth_lights,
             get_lights,
             setup_openrgb,
             test_light,
@@ -1288,6 +1368,18 @@ pub fn run() {
             get_icon,
             get_bill,
             save_bill,
+            start_ports,
+            stop_ports,
+            get_ports,
+            start_packets,
+            stop_packets,
+            clear_packets,
+            get_packets,
+            get_packet,
+            save_packets,
+            news::get_news,
+            chime::play_chime,
+            news::open_story,
             crypto::get_coins,
             crypto::get_coins_of,
             crypto::find_coins,
@@ -1320,6 +1412,7 @@ pub fn run() {
             }
             if let RunEvent::Exit = event {
                 let core = app.state::<Arc<Core>>();
+                core.capture.stop();
                 core.lights.stop();
                 core.core_temp.stop();
             }

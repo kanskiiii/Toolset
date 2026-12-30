@@ -1,5 +1,27 @@
 # What is new
 
+## 0.7.0
+
+**New**
+- **Packets:** what goes in and out of this PC, live. Filter by app, address, port, kind and size, look inside one, and save a file for Wireshark. Contents are thrown away unless you ask for them. Tried with a cable on Windows 11, not on Wi-Fi yet
+- **Port check:** open ports on your own home devices, what answers there and what is worth a look. It refuses addresses on the internet
+- **AI news:** the newest stories from ten sites, with search
+- **Eight space themes** with a moving sky: Nebula, Galaxy, Black hole, Eclipse, Ringed planet, Northern lights, Light speed and Neon sunset. Three new scenes for cooler screens too
+- **Check my lights:** each light blinks in turn, you say if you saw it, and the app helps with the ones that stay dark. This replaces the note about holding the LED button, which doesn't work on every PC
+- **Bluetooth light boxes** of a few common kinds. Not tried on real ones yet
+- **Many more cooler screens**, found by themselves: more Corsair, Lian Li and Thermalright, and now NZXT Kraken without NZXT CAM, DeepCool, Thermaltake, LovingCool and small USB case screens. Not tried on real ones yet
+- **Diagnostics:** blue screens in plain words, checks of updates, memory, monitor and cable speed, and a test that shows where your connection breaks
+- **A soft chime when a limit is passed:** heat, load, memory, power or drive space. It also rings in a game or with the window closed to the tray. Turn it off in Settings, Warnings
+- Rules for using the network tools fairly in the README, and a security page
+
+**Better**
+- The sky drifts with your mouse and rushes forward when you change page, panes rise as you scroll, and the list of sections fades at its ends
+- Moving scenes no longer rebuild their drawing surface for every picture
+
+**Fixed**
+- **False alarms that the firewall or antivirus is off**, for example while Windows starts or after removing another antivirus
+- **Lights could ignore the app** after another program had used their controller. Turning them on or changing them now sends everything again
+
 ## 0.6.0
 
 **New**

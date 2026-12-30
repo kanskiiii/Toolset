@@ -1,6 +1,6 @@
 [package]
 name = "kanski-toolset"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -25,16 +25,23 @@ tauri-plugin-single-instance = "2"
 wmi = "0.18"
 windows = { version = "0.101", features = [
   "Wdk_Graphics_Direct3D",
+  "Devices_Bluetooth",
+  "Devices_Bluetooth_Advertisement",
+  "Devices_Bluetooth_GenericAttributeProfile",
   "Devices_Enumeration",
   "Devices_Lights",
   "Foundation_Collections",
+  "Storage_Streams",
   "UI",
+  "Win32_Devices_Communication",
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Devices_HumanInterfaceDevice",
+  "Win32_Devices_Usb",
   "Win32_Foundation",
   "Win32_Globalization",
   "Win32_Graphics_Dxgi",
   "Win32_Graphics_Gdi",
+  "Win32_Media_Audio",
   "Win32_NetworkManagement_IpHelper",
   "Win32_NetworkManagement_Ndis",
   "Win32_NetworkManagement_WindowsFirewall",

@@ -55,6 +55,18 @@ async function readPicture(file: File): Promise<string> {
 const KINDS: { id: PartKind; name: string }[] = [{ id: "value", name: "Big number" }, { id: "ring", name: "Ring" }, { id: "bar", name: "Bar" }, { id: "graph", name: "Graph" }, { id: "clock", name: "Time of day" }, { id: "date", name: "Date" }, { id: "text", name: "Text" }];
 const SIZES: Record<PartKind, [number, number, number]> = { value: [18, 200, 84], ring: [30, 232, 110], bar: [80, 420, 220], graph: [100, 440, 280], clock: [18, 160, 70], date: [14, 70, 28], text: [12, 120, 36] };
 const measures = (k: PartKind) => k === "value" || k === "ring" || k === "bar" || k === "graph";
+/** Everything the app can talk to, see screen_usb.rs. */
+const KNOWN: [string, string][] = [
+  ["Corsair", "Elite LCD, iCUE LINK LCD, XC7, XD5 and Nautilus LCD"],
+  ["NZXT", "Kraken Elite and Plus, 2023 and 2024. The older Kraken Z works through NZXT CAM"],
+  ["DeepCool", "AK, AG, LS, LD and LQ Digital, CH and Morpheus cases, LM LCD"],
+  ["Lian Li", "Galahad II LCD and Vision, HydroShift LCD"],
+  ["Thermalright", "Frozen Warframe, Vision and other TRCC screens"],
+  ["Thermaltake", "LCD coolers with a 480 × 480 screen"],
+  ["LovingCool", "Round and square USB screens, also sold as HongTai"],
+  ["Case screens", "3.5 to 7 inch USB monitors for inside the case, such as Turing"],
+  ["Any second monitor", "Small HDMI and USB-C screens that Windows sees"],
+];
 const fresh = () => `own-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 function Editor({ design, change, picked, pick }: { design: Design; change: (d: Design) => void; picked: string | null; pick: (id: string | null) => void }) {
@@ -223,19 +235,23 @@ export function ScreenPage({ s }: PageProps) {
           {part === "where" && <>
             <Pane title="Screens">
               <ul className="space-y-2">{outputs.map((o) => (
-                <li key={o.id}><button className="output press near" aria-pressed={config.to === o.id} onClick={() => save({ to: o.id })}><span className="tile shrink-0" style={{ "--tone": o.kind === "usb" ? "#0a8fb0" : o.kind === "web" ? "#7a35d8" : "#3f7bf5", width: 38, height: 38 } as CSSProperties}><MonitorDot size={20} aria-hidden /></span><span className="min-w-0 flex-1"><span className="block font-medium">{o.name}</span><span className="block text-[13px] text-ink-2">{o.about}{o.kind === "web" && state.kraken ? ", found on this PC" : ""}</span></span></button></li>
+                <li key={o.id}><button className="output press near" aria-pressed={config.to === o.id} onClick={() => save({ to: o.id })}><span className="tile shrink-0" style={{ "--tone": o.kind === "usb" || o.kind === "numbers" ? "#0a8fb0" : o.kind === "web" ? "#7a35d8" : "#3f7bf5", width: 38, height: 38 } as CSSProperties}><MonitorDot size={20} aria-hidden /></span><span className="min-w-0 flex-1"><span className="block font-medium">{o.name}</span><span className="block text-[13px] text-ink-2">{o.about}</span></span></button></li>
               ))}</ul>
-              {!outputs.some((o) => o.kind === "usb") && !state.kraken && <p className="mt-4 text-[13px] text-ink-2">No cooler with a screen was found over USB. You can still make designs, and use a small second monitor.</p>}
+              {!outputs.some((o) => o.kind !== "monitor") && <p className="text-[13px] text-ink-2 [ul+&]:mt-4">No cooler with a screen is connected right now. The app looks again every few seconds, so a new one shows up here by itself.</p>}
+              {state.closed.map((name) => <p key={name} className="mt-4 text-[13px] text-ink-2"><b className="text-ink">{name}</b> is connected, but only its maker's program can use its screen so far.</p>)}
+              {output?.kind === "numbers" && <p className="mt-4 text-[13px] text-ink-2">This one draws its own digits, so it shows temperature and usage and not a design.</p>}
             </Pane>
             {config.to === "web" && <Pane title="Show it on a Kraken">
-              <p className="max-w-[80ch] text-ink-2">NZXT doesn't tell other programs how to reach its screens, but NZXT CAM can show a page. The app gives it one, only on this PC.</p>
+              <p className="max-w-[80ch] text-ink-2">For Krakens the app can't reach by itself. NZXT CAM can show a page, and the app gives it one, only on this PC.</p>
               <ol className="mt-3 list-decimal space-y-1.5 pl-5"><li>Press "Show it on the cooler".</li><li>In NZXT CAM open Lighting, pick your Kraken's screen, and choose the mode Web Integration.</li><li>Add a custom one, paste this address and save.</li></ol>
               <div className="mt-4 flex flex-wrap items-center gap-3"><code className="selectable rounded-lg px-3 py-2" style={{ background: "var(--well)" }}>{state.address ?? "Turn it on to get the address"}</code>{state.address && <button className="button press" onClick={copyAddress}><Copy size={14} className="mr-1.5 inline align-[-2px]" aria-hidden />{copied ? "Copied" : "Copy"}</button>}</div>
             </Pane>}
+            <Pane title="Works with">
+              <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{KNOWN.map(([maker, models]) => <li key={maker}><span className="block font-medium">{maker}</span><span className="block text-[13px] text-ink-2">{models}</span></li>)}</ul>
+            </Pane>
             <Pane title="Good to know">
               <ul className="max-w-[85ch] list-disc space-y-1.5 pl-5 text-ink-2">
-                <li>Known over USB: Corsair Elite LCD, iCUE LINK LCD, XC7, XD5 and Nautilus LCD, Lian Li Galahad II LCD, Vision and HydroShift LCD, and some Thermalright screens.</li>
-                <li>Only one program can use the screen. Close iCUE, L-Connect or TRCC first.</li>
+                <li>Only one program can use the screen. Close iCUE, L-Connect, NZXT CAM, TRCC or DeepCool's program first.</li>
                 <li>It keeps showing after you close the window. The app then waits by the clock.</li>
                 <li>Nobody has tried this on a real cooler yet. If yours stays dark, tell us on the project page.</li>
               </ul>

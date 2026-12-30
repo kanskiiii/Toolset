@@ -38,7 +38,7 @@ pub fn networks() -> Vec<Network> {
 
 impl Network {
     /// This PC's private address and mask, if the adapter leads to a router. Host-only adapters have none.
-    fn home(&self) -> Option<(Ipv4Addr, Ipv4Addr)> {
+    pub fn home(&self) -> Option<(Ipv4Addr, Ipv4Addr)> {
         self.gateways.as_ref().filter(|g| !g.is_empty())?;
         self.addresses.iter().flatten().zip(self.masks.iter().flatten()).find_map(|(ip, mask)| {
             let ip: Ipv4Addr = ip.parse().ok()?;
@@ -154,7 +154,7 @@ fn first_v4(f: &Found) -> Option<Ipv4Addr> {
     })
 }
 
-fn parallel<T: Copy + Sync + Send, R: Send>(items: &[T], threads: usize, work: impl Fn(&T) -> Option<R> + Sync) -> Vec<(T, R)> {
+pub fn parallel<T: Copy + Sync + Send, R: Send>(items: &[T], threads: usize, work: impl Fn(&T) -> Option<R> + Sync) -> Vec<(T, R)> {
     let next = AtomicUsize::new(0);
     let out = Mutex::new(vec![]);
     thread::scope(|s| {

@@ -1,12 +1,12 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, Satellite, Minus, MonitorDot, Network, Plus, ReceiptText, Settings2, Shield, TriangleAlert, X, Zap } from "lucide-react";
+import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, Satellite, Minus, MonitorDot, Network, Newspaper, Plus, Radar, ScanSearch, ReceiptText, Settings2, Shield, TriangleAlert, X, Zap } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snapshot } from "./api";
 import { Hardware, Overview, Power, SettingsPage, type PageId, type PageProps } from "./pages";
 import { speak, spoken } from "./lang";
 import { useGlass } from "./ui";
-import { wear } from "./themes";
+import { Sky, wear } from "./themes";
 
 /** A page's code is read when the pointer reaches its name, so the app opens without the maps and lists. */
 function later(load: () => Promise<ComponentType<PageProps>>) {
@@ -20,6 +20,8 @@ const PAGES: { id: PageId; name: string; icon: typeof Cpu; tone: string; view: C
   { id: "overview", name: "Overview", icon: LayoutDashboard, tone: "#3f7bf5", view: Overview },
   { id: "devices", name: "Devices", icon: Network, tone: "#0a9a86", ...later(() => network().then((m) => m.DevicesPage)), group: "Network" },
   { id: "traffic", name: "Traffic", icon: ArrowDownUp, tone: "#7a5cf0", ...later(() => network().then((m) => m.TrafficPage)), live: (s) => (s.traffic.down_bps == null ? null : speed(s.traffic.down_bps + (s.traffic.up_bps ?? 0))) },
+  { id: "packets", name: "Packets", icon: ScanSearch, tone: "#2f8f6b", ...later(() => import("./packets").then((m) => m.PacketsPage)) },
+  { id: "ports", name: "Port check", icon: Radar, tone: "#c2572f", ...later(() => import("./ports").then((m) => m.PortsPage)) },
   { id: "map", name: "World map", icon: Earth, tone: "#1c7fd6", ...later(() => import("./map").then((m) => m.MapPage)) },
   { id: "security", name: "Security", icon: Shield, tone: "#d6455d", ...later(() => import("./security").then((m) => m.SecurityPage)) },
   { id: "hardware", name: "Hardware", icon: Cpu, tone: "#d63a9c", view: Hardware, group: "This PC", live: (s) => (s.cpu.temp == null ? null : degrees(s.cpu.temp)) },
@@ -32,6 +34,7 @@ const PAGES: { id: PageId; name: string; icon: typeof Cpu; tone: string; view: C
   { id: "screen", name: "Cooler screen", icon: MonitorDot, tone: "#0a8fb0", ...later(() => import("./screen").then((m) => m.ScreenPage)) },
   { id: "bench", name: "Test bench", icon: FlaskConical, tone: "#6a5af0", ...later(() => import("./bench").then((m) => m.BenchPage)) },
   { id: "world", name: "OpenWorld", icon: Satellite, tone: "#b8860b", ...later(() => import("./openworld").then((m) => m.OpenWorldPage)), group: "More" },
+  { id: "news", name: "AI news", icon: Newspaper, tone: "#e0457a", ...later(() => import("./news").then((m) => m.NewsPage)) },
   { id: "crypto", name: "Crypto", icon: Bitcoin, tone: "#d9780c", ...later(() => import("./crypto").then((m) => m.CryptoPage)) },
   { id: "reports", name: "Reports", icon: FileText, tone: "#b0459a", ...later(() => import("./reports").then((m) => m.ReportsPage)) },
   { id: "settings", name: "Settings", icon: Settings2, tone: "#77719a", view: SettingsPage },
@@ -94,6 +97,9 @@ export function App() {
   const right = cfg?.right_side ?? localStorage.getItem("side") === "right";
   useEffect(() => localStorage.setItem("side", right ? "right" : "left"), [right]);
   const { row, glass } = useGlass("button");
+  // The sections no longer all fit in a small window.
+  // The braces matter: newer browsers return a promise here, which React would call as a clean-up.
+  useEffect(() => { void document.querySelector("nav [aria-current]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [page]);
 
   const [language, setLanguage] = useState(spoken);
   useEffect(() => {
@@ -121,6 +127,8 @@ export function App() {
     const move = (e: PointerEvent) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        // The sky is far away, so it moves a little against the pointer.
+        document.querySelector<HTMLElement>(".aurora > .sky")?.style.setProperty("translate", `${(0.5 - e.clientX / innerWidth) * 22}px ${(0.5 - e.clientY / innerHeight) * 16}px`);
         const pane = (e.target as Element).closest?.<HTMLElement>(".pane");
         if (!pane) return;
         const box = pane.getBoundingClientRect();
@@ -153,9 +161,10 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <motion.div key={language} data-page={page} data-side={right ? "right" : "left"} className={`aurora flex h-full ${right ? "flex-row-reverse" : ""}`} initial={{ opacity: 0, scale: 0.985 }} animate={closing ? { opacity: 0, scale: 0.97 } : { opacity: 1, scale: 1 }} transition={{ duration: closing ? 0.12 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
+        <Sky page={page} />
         <aside data-tauri-drag-region className={`side flex w-56 shrink-0 flex-col border-edge px-3 pb-4 pt-[18px] ${right ? "border-l" : "border-r"}`}>
           <div data-tauri-drag-region className="mb-6 px-2"><WindowControls onClose={close} /></div>
-          <nav aria-label="Sections" className="arrive relative -mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pt-1" {...row}>
+          <nav aria-label="Sections" className="arrive sections relative -mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pt-1" {...row}>
             {PAGES.map(({ id, name, icon: Icon, tone, group, live, ready }) => (
               <Fragment key={id}>
               {group && <p className="px-2.5 pb-1 pt-3 text-[12px] text-ink-2">{group}</p>}

@@ -1,4 +1,5 @@
 //! What Windows knows about itself, and a health check made from it. Reads only, and only when asked.
+use crate::gear;
 use crate::inventory::{Inventory, query};
 use crate::net;
 use crate::security::Protection;
@@ -162,6 +163,7 @@ pub fn read(known: Known, inventory: Option<&Inventory>, now: i64) -> Diagnosis 
         }
     });
     d.checks = checks(&d, &known, inventory, restart, now);
+    d.checks.extend(gear::read(&d.drivers, now));
     d
 }
 
@@ -302,6 +304,9 @@ pub fn open(tool: &str) -> Result<(), String> {
         "events" => ("mmc.exe", "eventvwr.msc"),
         "services" => ("mmc.exe", "services.msc"),
         "devices" => ("mmc.exe", "devmgmt.msc"),
+        "display" => ("explorer.exe", "ms-settings:display-advanced"),
+        "power" => ("explorer.exe", "ms-settings:powersleep"),
+        "startup" => ("explorer.exe", "ms-settings:startupapps"),
         _ => return Err("There is no tool by that name".into()),
     };
     let windows = std::env::var("SystemRoot").map_err(|e| e.to_string())?;
@@ -592,17 +597,36 @@ fn meaning(source: &str, id: u32) -> Option<&'static str> {
     })
 }
 
-/// Errors and critical events of the last seven days, newest first.
-fn errors(now: i64) -> Option<Vec<Problem>> {
-    let pick = format!("*[System[(Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) &lt;= {}]]]", 7 * DAY);
-    let ask = format!(r#"<QueryList><Query Id="0"><Select Path="System">{pick}</Select><Select Path="Application">{pick}</Select></Query></QueryList>"#);
-    let mut groups: HashMap<(String, u32, Option<String>), Problem> = HashMap::new();
+/// What a blue screen was about, from the number it leaves in the log.
+fn stop(said: &str) -> Option<&'static str> {
+    let code = u32::from_str_radix(said.split_once("0x")?.1.get(..8)?, 16).ok()?;
+    Some(match code {
+        0x0A | 0xD1 => "Blue screen: a driver touched memory that wasn't its own. A recently added driver is the usual cause.",
+        0x1A | 0x50 | 0x4E | 0x12B => "Blue screen: something was wrong in memory. Test the memory, and turn XMP off for a while.",
+        0x1E | 0x3B | 0x7E | 0x8E => "Blue screen: a driver or a part of Windows failed. Update the graphics and board drivers first.",
+        0x24 => "Blue screen: a drive's file system is damaged. Back up what matters, then check the drive.",
+        0x7A | 0x77 => "Blue screen: Windows couldn't read from the drive. Check its cable and health.",
+        0x7B => "Blue screen: Windows couldn't reach the drive it starts from.",
+        0x9F => "Blue screen: a driver didn't wake up or go to sleep properly.",
+        0x101 | 0x124 => "Blue screen: the hardware itself reported a fault. Heat, overclocking and power are the usual causes.",
+        0x116 | 0x117 | 0x119 | 0x141 => "Blue screen: the graphics card stopped answering. Its driver, heat or power are the usual causes.",
+        0x133 => "Blue screen: a driver took too long. Update the drive's and network card's drivers.",
+        0x139 => "Blue screen: Windows found its own memory damaged, often by a driver.",
+        0x154 => "Blue screen: the part of Windows that compresses memory failed. A failing drive or memory is the usual cause.",
+        0xEF => "Blue screen: a process Windows can't live without ended.",
+        _ => return None,
+    })
+}
+
+/// Hands over each event that fits, newest first, as Windows writes it. None when Windows refuses the log.
+pub fn events(log: Option<&str>, ask: &str, most: usize, mut each: impl FnMut(&str, EVT_HANDLE)) -> Option<()> {
     unsafe {
-        let found = Handle(EvtQuery(None, PCWSTR::null(), &HSTRING::from(ask), EvtQueryChannelPath.0 | EvtQueryReverseDirection.0).ok()?);
+        let log = log.map(HSTRING::from);
+        let log = log.as_ref().map_or(PCWSTR::null(), |l| PCWSTR(l.as_ptr()));
+        let found = Handle(EvtQuery(None, log, &HSTRING::from(ask), EvtQueryChannelPath.0 | EvtQueryReverseDirection.0).ok()?);
         let mut text = vec![0u16; 40_000];
         let mut read = 0;
-        // shortcut: the newest 5,000 only, raise it if a PC ever logs more in a week.
-        while read < 5000 {
+        while read < most {
             let mut batch = [0isize; 64];
             let mut count = 0;
             if EvtNext(found.0, &mut batch, 2000, 0, &mut count).is_err() {
@@ -612,28 +636,39 @@ fn errors(now: i64) -> Option<Vec<Problem>> {
                 read += 1;
                 let event = Handle(EVT_HANDLE(*h));
                 let (mut used, mut parts) = (0, 0);
-                if EvtRender(None, event.0, EvtRenderEventXml.0, (text.len() * 2) as u32, Some(text.as_mut_ptr() as *mut _), &mut used, &mut parts).is_err() {
-                    continue;
+                if EvtRender(None, event.0, EvtRenderEventXml.0, (text.len() * 2) as u32, Some(text.as_mut_ptr() as *mut _), &mut used, &mut parts).is_ok() {
+                    each(&String::from_utf16_lossy(&text[..(used as usize / 2).saturating_sub(1)]), event.0);
                 }
-                let Some(e) = entry(&String::from_utf16_lossy(&text[..(used as usize / 2).saturating_sub(1)])) else { continue };
-                if e.t > now + DAY {
-                    continue;
-                }
-                let group = groups.entry((e.source.clone(), e.id, e.about.clone())).or_insert_with(|| Problem {
-                    message: message(&e.source, event.0).unwrap_or(e.said),
-                    meaning: meaning(&e.source, e.id),
-                    source: e.source,
-                    id: e.id,
-                    count: 0,
-                    first: e.t,
-                    last: e.t,
-                    about: e.about,
-                });
-                group.count += 1;
-                (group.first, group.last) = (group.first.min(e.t), group.last.max(e.t));
             }
         }
     }
+    Some(())
+}
+
+/// Errors and critical events of the last seven days, newest first.
+fn errors(now: i64) -> Option<Vec<Problem>> {
+    let pick = format!("*[System[(Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) &lt;= {}]]]", 7 * DAY);
+    let ask = format!(r#"<QueryList><Query Id="0"><Select Path="System">{pick}</Select><Select Path="Application">{pick}</Select></Query></QueryList>"#);
+    let mut groups: HashMap<(String, u32, Option<String>), Problem> = HashMap::new();
+    // shortcut: the newest 5,000 only, raise it if a PC ever logs more in a week.
+    events(None, &ask, 5000, |xml, event| {
+        let Some(e) = entry(xml).filter(|e| e.t <= now + DAY) else { return };
+        let group = groups.entry((e.source.clone(), e.id, e.about.clone())).or_insert_with(|| {
+            let message = unsafe { message(&e.source, event) }.unwrap_or(e.said);
+            Problem {
+                meaning: meaning(&e.source, e.id).map(|m| if m.contains("blue screen") { stop(&message).unwrap_or(m) } else { m }),
+                message,
+                source: e.source,
+                id: e.id,
+                count: 0,
+                first: e.t,
+                last: e.t,
+                about: e.about,
+            }
+        });
+        group.count += 1;
+        (group.first, group.last) = (group.first.min(e.t), group.last.max(e.t));
+    })?;
     let mut out: Vec<_> = groups.into_values().collect();
     out.sort_by_key(|p| std::cmp::Reverse(p.last));
     Some(out)
@@ -663,6 +698,12 @@ mod tests {
         assert!(entry("<Event>").is_none());
         let service = xml.replace("Application Error", "Service Control Manager").replace("a &amp; b.exe", "30000").replace("<Data>1<", "<Data>Updater<");
         assert_eq!(entry(&service).unwrap().about.as_deref(), Some("Updater"));
+    }
+
+    #[test]
+    fn a_blue_screen_says_what_it_was_about() {
+        assert!(stop("The bugcheck was: 0x00000116 (0xffff).").unwrap().contains("graphics card"));
+        assert!(stop("0x0000009f").is_some() && stop("0xdeadbeef").is_none() && stop("nothing").is_none() && stop("0x1").is_none());
     }
 
     #[test]

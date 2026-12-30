@@ -34,6 +34,28 @@ function columns(w: number, h: number) {
   return to;
 }
 
+/** One row after the other: two bytes for each dot, or three with blue first. */
+function rows(w: number, h: number, bytes: 2 | 3) {
+  const from = c.getImageData(0, 0, w, h).data, to = new Uint8Array(w * h * bytes);
+  for (let i = 0, o = 0; i < from.length; i += 4) {
+    if (bytes === 3) { to[o++] = from[i + 2]; to[o++] = from[i + 1]; to[o++] = from[i]; continue; }
+    const v = ((from[i] >> 3) << 11) | ((from[i + 1] >> 2) << 5) | (from[i + 2] >> 3);
+    to[o++] = v & 255;
+    to[o++] = v >> 8;
+  }
+  return to;
+}
+
+/** Busy pictures get large, so the quality goes down until the screen can take it. */
+let quality = 0.86;
+function jpeg(most: number) {
+  for (;;) {
+    const text = canvas.toDataURL("image/jpeg", quality).slice(23);
+    if (text.length * 0.75 <= most || quality < 0.2) return Uint8Array.from(atob(text), (x) => x.charCodeAt(0));
+    quality -= 0.08;
+  }
+}
+
 if (usb) {
   // The app asks for each picture, see `feed` in screen.rs.
   Object.assign(window, {
@@ -41,7 +63,8 @@ if (usb) {
       if (!view?.format || !design) return void invoke("screen_frame", new Uint8Array());
       if (canvas.width !== view.width || canvas.height !== view.height) [canvas.width, canvas.height] = [view.width, view.height];
       painter.draw(c, design, performance.now(), view.turn);
-      const picture = view.format === "rgb565" ? columns(view.width, view.height) : Uint8Array.from(atob(canvas.toDataURL("image/jpeg", 0.86).slice(23)), (x) => x.charCodeAt(0));
+      const { width, height, format } = view;
+      const picture = format === "rgb565" ? columns(width, height) : format === "rows" ? rows(width, height, 2) : format === "bgr" ? rows(width, height, 3) : jpeg(view.most);
       invoke("screen_frame", picture).catch(() => {});
     },
   });

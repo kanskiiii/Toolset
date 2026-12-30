@@ -1,5 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { ArrowDown, ArrowUp, CalendarDays, CalendarRange, ChevronRight, Database, Hourglass, Palette, SlidersHorizontal, Sun, Timer, TriangleAlert, Zap, CircuitBoard, Cpu, Gpu, HardDrive, HeartPulse, LayoutGrid, MemoryStick, Network, Shield, ShieldAlert, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, CalendarRange, ChevronRight, Database, Hourglass, Palette, SlidersHorizontal, Sun, Timer, TriangleAlert, Zap, CircuitBoard, Cpu, Gpu, HardDrive, HeartPulse, LayoutGrid, MemoryStick, Network, Shield, ShieldAlert, type LucideIcon, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   MIN, RANGES, api, bytes, lastDiagnosis, today, degrees, duration, energy, money, percent, speed, useHistory, usePolled, watts, when,
@@ -11,7 +11,7 @@ import { Chart, Fact, Meter, Pane, PowerRail, Ring, Rolling, Segments, Tabs, Tag
 import { LANGUAGES, fixed, locale } from "./lang";
 
 export interface PageProps { s: Snapshot; inv: Inventory | null; cfg: Settings; save: (change: Partial<Settings>) => Promise<string | null>; go: (page: PageId, part?: string) => void; /** The tab to open on. */ part?: string }
-export type PageId = "overview" | "hardware" | "power" | "devices" | "traffic" | "map" | "world" | "crypto" | "security" | "diagnostics" | "space" | "programs" | "bill" | "lights" | "screen" | "bench" | "reports" | "settings";
+export type PageId = "overview" | "hardware" | "power" | "devices" | "traffic" | "packets" | "ports" | "map" | "world" | "news" | "crypto" | "security" | "diagnostics" | "space" | "programs" | "bill" | "lights" | "screen" | "bench" | "reports" | "settings";
 
 const used = (v: { total: number; free: number }) => (v.total ? ((v.total - v.free) / v.total) * 100 : 0);
 
@@ -513,6 +513,8 @@ export function SettingsPage({ s, cfg, save, part }: PageProps) {
         <Limit label="Memory use" unit="%" tone="ram" min={1} max={100} value={cfg.warn_ram_pct} now={(s.memory.used / s.memory.total) * 100} save={num("warn_ram_pct")} />
         <Limit label="Drive space used" hint={fullest ? `Fullest now: ${fullest.mount} at ${Math.round(used(fullest))} %` : undefined} unit="%" tone="down" min={1} max={100} value={cfg.warn_disk_pct} now={fullest && used(fullest)} save={num("warn_disk_pct")} />
         <Limit label="Whole-PC power" unit="W" tone="rest" min={50} max={1000} value={cfg.warn_total_watts} now={s.power.total.value} save={num("warn_total_watts")} />
+        <Toggle label="Play a sound" hint="A soft chime when a limit has been passed for ten seconds, also in a game or with the window closed to the tray. The same limit rings at most once in five minutes." value={cfg.warn_sound} save={(warn_sound) => { if (warn_sound) void api.playChime(); return save({ warn_sound }); }} />
+        <Row label="Hear it"><button className="button press flex items-center gap-2" onClick={() => void api.playChime()}><Volume2 size={16} aria-hidden />Play</button></Row>
       </Pane>}
       {tab === "history" && <Pane title="History">
         <Choice label="Keep detailed readings for" hint="Stored only on this PC. Daily energy totals are kept until you delete the history." value={cfg.retention_days} options={[[1, "1 day"], [7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "1 year"]]} save={(retention_days) => save({ retention_days })} />

@@ -1,12 +1,13 @@
-/** The moving backgrounds of a cooler's screen, drawn by the graphics card. Nothing here is a picture somebody owns. */
-export type SceneId = "reactor" | "hole" | "plasma" | "liquid" | "nebula" | "tunnel" | "aurora" | "grid" | "lava" | "warp" | "silk";
+/** The moving backgrounds of a cooler's screen and of the space themes, drawn by the graphics card. Nothing here is a picture somebody owns. */
+export type SceneId = "reactor" | "hole" | "plasma" | "liquid" | "nebula" | "tunnel" | "aurora" | "grid" | "lava" | "warp" | "silk" | "galaxy" | "eclipse" | "planet";
 export const SCENES: { id: SceneId; name: string }[] = [
   { id: "reactor", name: "Reactor" }, { id: "hole", name: "Black hole" }, { id: "plasma", name: "Plasma ball" }, { id: "liquid", name: "Liquid metal" }, { id: "nebula", name: "Nebula" }, { id: "tunnel", name: "Neon tunnel" },
   { id: "aurora", name: "Northern lights" }, { id: "grid", name: "Neon sunset" }, { id: "lava", name: "Lava lamp" }, { id: "warp", name: "Light speed" }, { id: "silk", name: "Silk" },
+  { id: "galaxy", name: "Galaxy" }, { id: "eclipse", name: "Eclipse" }, { id: "planet", name: "Ringed planet" },
 ];
 
 const HEAD = `precision highp float;
-uniform vec2 r; uniform float t; uniform vec3 a, b;
+uniform vec2 r; uniform float t, zoom; uniform vec3 a, b;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
 float fbm(vec2 p) { float v = 0., k = .5; for (int i = 0; i < 5; i++) { v += k * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; k *= .5; } return v; }
@@ -14,7 +15,7 @@ mat2 rot(float x) { float c = cos(x), s = sin(x); return mat2(c, -s, s, c); }
 vec3 stars(vec2 p, float many) { vec2 s = p * 15., i = floor(s), f = fract(s) - .5 - (vec2(h(i + 3.), h(i + 7.)) - .5) * .6; float z = h(i); return vec3(step(1. - many, z) * (.6 + .4 * sin(t * 2. + z * 900.)) * .006 / (dot(f, f) + .006) * smoothstep(.2, .04, length(f))); }
 `;
 const TAIL = `
-void main() { vec3 c = scene((gl_FragCoord.xy * 2. - r) / min(r.x, r.y)); gl_FragColor = vec4(c / (1. + c * .28), 1.); }`;
+void main() { vec3 c = scene((gl_FragCoord.xy * 2. - r) / min(r.x, r.y) * zoom); gl_FragColor = vec4(c / (1. + c * .28), 1.); }`;
 
 const BODY: Record<SceneId, string> = {
   reactor: `vec3 scene(vec2 p) {
@@ -106,11 +107,39 @@ const BODY: Record<SceneId, string> = {
     }
     return c;
   }`,
+  galaxy: `vec3 scene(vec2 p) {
+    vec2 q = rot(-.42) * p; q.y *= 2.1; float d = length(q) + .001, g = atan(q.y, q.x) + log(d) * 2.6 - t * .12;
+    vec2 u = rot(t * .12 - log(d) * 2.6) * q; float dust = fbm(u * 5. + 3.), arm = pow(.5 + .5 * cos(g * 2.), 2.2) * smoothstep(1.5, .15, d);
+    vec3 c = mix(b, a, smoothstep(.1, .95, d)) * arm * (.18 + 1.7 * dust * dust * 1.6) + mix(a, b, .4) * exp(-d * 2.4) * .28;
+    c += mix(b, vec3(1.), .55) * (.05 / (d * d * 5. + .05)) * .95;
+    c += stars(u * 2.6, .3) * arm * 1.3;
+    return c + stars(p, .12) * .9 + stars(p * 2.3 + 5., .07) * .55 + a * .05 * fbm(p * 1.3 + 9.);
+  }`,
+  eclipse: `vec3 scene(vec2 p) {
+    vec2 o = p - vec2(.12, .1); float d = length(o), g = atan(o.y, o.x), R = .46;
+    float ray = fbm(vec2(cos(g), sin(g)) * 2.6 + t * .03) * .8 + fbm(vec2(cos(g), sin(g)) * 9. - t * .05) * .45, e = max(d - R, 0.);
+    vec3 c = mix(a, b, smoothstep(0., .8, e)) * exp(-e * (7.5 - ray * 4.6)) * (.25 + ray) * 1.25 + mix(a, vec3(1.), .7) * exp(-e * 46.) * .85;
+    c *= smoothstep(R - .008, R + .006, d); vec2 k = o - vec2(cos(.8), sin(.8)) * R; float f = dot(k, k);
+    c += mix(a, vec3(1.), .8) * (.0035 / (f + .0022)) * (.85 + .15 * sin(t * .9));
+    return c + (stars(p, .1) + stars(p * 2.2 + 3., .06) * .5) * smoothstep(R, R + .3, d);
+  }`,
+  planet: `vec3 scene(vec2 p) {
+    vec2 o = p - vec2(.62, -.18); float R = .5, d = length(o); vec3 c = stars(p, .12) + stars(p * 2.2 + 8., .07) * .55 + (a * .12 + b * .06) * fbm(p * 1.5 + t * .02);
+    vec2 q = rot(-.36) * o; float e = length(vec2(q.x, q.y * 3.9)), ring = smoothstep(.68, .72, e) * smoothstep(1.16, 1.1, e) * (.45 + .55 * n(vec2(e * 46., 1.))) * (1. - .8 * smoothstep(.015, .004, abs(e - .93)));
+    vec3 rc = mix(b, vec3(1.), .3) * ring * (.35 + .5 * smoothstep(-.9, .7, -q.x));
+    if (d < R) {
+      float z = sqrt(R * R - d * d); vec3 m = vec3(o, z) / R; float y = dot(m.xy, vec2(-.352, .936)), w = fbm(vec2(y * 3., atan(m.x, m.z) * 1.4 + t * .05) * 2.2);
+      vec3 s = mix(a * .7, b, .5 + .5 * sin(y * 15. + w * 4.5)) * (.45 + .75 * w); float sun = max(dot(m, normalize(vec3(-.75, .45, .5))), 0.);
+      vec3 body = s * (sun * 1.35 + .02) + a * pow(1. - m.z, 3.) * .75 * (sun + .12);
+      return q.y < 0. ? mix(body, rc * 1.2, clamp(ring, 0., 1.) * .85) : body;
+    }
+    return c + rc * (1. - .75 * smoothstep(R, R - .1, length(o - vec2(.3, -.2)))) + a * .016 / (abs(d - R) + .05) * smoothstep(.6, -.6, o.x);
+  }`,
 };
 
 let gl: WebGLRenderingContext | null = null;
 let canvas: HTMLCanvasElement | null = null;
-const programs = new Map<SceneId, { program: WebGLProgram; at: Record<"r" | "t" | "a" | "b", WebGLUniformLocation | null> } | null>();
+const programs = new Map<SceneId, { program: WebGLProgram; at: Record<"r" | "t" | "a" | "b" | "zoom", WebGLUniformLocation | null> } | null>();
 
 const part = (hex: string, i: number) => (parseInt(hex.slice(i, i + 2), 16) || 0) / 255;
 // Colours are mixed as light, not as numbers on a screen.
@@ -127,16 +156,17 @@ function build(id: SceneId) {
   }
   g.bindAttribLocation(program, 0, "p");
   g.linkProgram(program);
-  return { program, at: { r: g.getUniformLocation(program, "r"), t: g.getUniformLocation(program, "t"), a: g.getUniformLocation(program, "a"), b: g.getUniformLocation(program, "b") } };
+  return { program, at: { r: g.getUniformLocation(program, "r"), t: g.getUniformLocation(program, "t"), a: g.getUniformLocation(program, "a"), b: g.getUniformLocation(program, "b"), zoom: g.getUniformLocation(program, "zoom") } };
 }
 
-/** One drawing surface for every scene on the page: a browser allows only a few. Copy what you get before the next call. */
-export function paint(id: SceneId, width: number, height: number, time: number, a: string, b: string): HTMLCanvasElement | null {
+/** One drawing surface for every scene on the page: a browser allows only a few. The surface only grows, and the picture lies at its bottom left. Copy it before the next call. */
+export function paint(id: SceneId, width: number, height: number, time: number, a: string, b: string, zoom = 1): HTMLCanvasElement | null {
   if (!canvas) {
     canvas = document.createElement("canvas");
     canvas.addEventListener("webglcontextlost", () => { canvas = gl = null; programs.clear(); });
     gl = canvas.getContext("webgl", { preserveDrawingBuffer: true, antialias: false, alpha: false });
     if (gl) {
+      gl.enable(gl.SCISSOR_TEST);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
@@ -147,12 +177,15 @@ export function paint(id: SceneId, width: number, height: number, time: number, 
   if (!programs.has(id)) programs.set(id, build(id));
   const p = programs.get(id);
   if (!p) return null;
-  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  if (canvas.width < width) canvas.width = width;
+  if (canvas.height < height) canvas.height = height;
   gl.viewport(0, 0, width, height);
+  gl.scissor(0, 0, width, height);
   gl.useProgram(p.program);
   gl.uniform2f(p.at.r, width, height);
   // Far along, numbers this large lose the small steps between two pictures.
   gl.uniform1f(p.at.t, time % 3600);
+  gl.uniform1f(p.at.zoom, zoom);
   gl.uniform3f(p.at.a, ...light(a));
   gl.uniform3f(p.at.b, ...light(b));
   gl.drawArrays(gl.TRIANGLES, 0, 3);

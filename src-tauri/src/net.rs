@@ -268,6 +268,12 @@ impl Net {
         Self { counters, state: Mutex::default(), _trace: trace, problem }
     }
 
+    /// The real one would take the measuring away from the user's own running app.
+    #[cfg(test)]
+    pub fn untraced() -> Self {
+        Self { counters: Arc::default(), state: Mutex::default(), _trace: None, problem: Some(String::new()) }
+    }
+
     /// Call once per sample. Returns the whole PC's bytes since the last call; none on the first.
     pub fn tick(&self, secs: f64) -> Option<Bytes> {
         let mut s = lock(&self.state);
@@ -441,7 +447,7 @@ pub fn process_path(pid: u32) -> Option<String> {
     }
 }
 
-fn own_addresses() -> HashSet<IpAddr> {
+pub fn own_addresses() -> HashSet<IpAddr> {
     let Ok(networks) = Networks::new_with_refreshed_list() else { return HashSet::new() };
     networks.iter().flat_map(|(_, n)| n.ip_networks().iter().map(|i| i.addr)).collect()
 }

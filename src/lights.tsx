@@ -1,6 +1,7 @@
-import { Copy, Dices, Hand, Lightbulb, Plus, Power, RefreshCw, RotateCw, X } from "lucide-react";
+import { Copy, Dices, Lightbulb, Plus, Power, RefreshCw, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, type Effect, type Light, type Lights, type LightStatus } from "./api";
+import { LightCheck } from "./light-check";
 import type { PageProps } from "./pages";
 import { Pane, Segments, Slider, Toggle, useConfirm } from "./ui";
 
@@ -282,7 +283,7 @@ export function LightsPage({ cfg, save }: PageProps) {
     run: async () => { await api.setupOpenRgb(); set({ openrgb: true, on: true }); },
   });
   const nothing = status?.looked && devices.length === 0;
-  const waiting = devices.filter((d) => !d.ready);
+  const waiting = devices.filter((d) => !d.ready && d.through === "windows"), away = devices.filter((d) => !d.ready && d.through === "bluetooth");
 
   return (
     <>
@@ -299,13 +300,7 @@ export function LightsPage({ cfg, save }: PageProps) {
         </div>
       </section>
 
-      <section className="pane case-button" aria-label="Lights not changing?">
-        <span className="tile shrink-0" style={{ width: 40, height: 40 }}><Hand size={21} aria-hidden /></span>
-        <div>
-          <h2 className="text-[16px] font-semibold">Lights not changing? Hold the LED button on your case for 5 seconds</h2>
-          <p className="mt-1 max-w-[90ch] text-ink-2">On many cases that hands the fans over to the motherboard, so the app can reach them. It only works if the fan hub has a cable to the motherboard's 3-pin lighting header.</p>
-        </div>
-      </section>
+      <LightCheck status={status} on={mine.on} turnOn={() => set({ on: true })} kept={mine.bluetooth} keep={(bluetooth) => set({ bluetooth, on: true })} />
 
       <Pane title="Lights in this PC" side={<button className="button press flex items-center gap-2" onClick={() => api.findLights()}><RefreshCw size={15} aria-hidden />Look again</button>}>
         {devices.length > 0 && (
@@ -327,6 +322,7 @@ export function LightsPage({ cfg, save }: PageProps) {
               })}
             </ul>
             {waiting.length > 0 && <p className="text-ink-2">Windows gives {waiting.map((d) => d.name).join(", ")} to another program right now. It comes back when this window is in front.</p>}
+            {mine.on && away.length > 0 && <p className="text-ink-2">{away.map((d) => d.name).join(", ")} doesn't answer over Bluetooth yet. Is it on, and is its phone app closed? The app keeps trying.</p>}
           </div>
         )}
         {!status?.looked && <p className="text-ink-2">Looking for lights…</p>}
@@ -342,7 +338,6 @@ export function LightsPage({ cfg, save }: PageProps) {
         <details className="more mt-3" open={nothing || undefined}>
           <summary>A light is missing or doesn't react</summary>
           <div className="max-w-[72ch] space-y-2 pt-3 text-ink-2">
-            {mine.on && devices.length > 0 && <p><b className="text-ink">Find out what listens.</b> Press Test beside each light above. It should blink white for six seconds. If none of your fans blink, they aren't connected to the motherboard's lighting header, or their hub isn't handing them over.</p>}
             {status?.asrock && <Toggle label="My fans stay dark" hint="Some ASRock boards are set to no lights on the 3-pin headers, so nothing reaches the fans. This tells the board to use the full length. It is forgotten when the PC loses power, and the app sets it again." value={mine.full_strips} save={async (full_strips) => { set({ full_strips }); return null; }} />}
             <p><b className="text-ink">Which PCs work.</b> Every maker does lighting in its own way. The app reaches Gigabyte, MSI and Asus motherboards, newer ASRock ones and those in Lenovo Legion and HP Omen PCs by itself{status?.board ? ` (here: ${status.board})` : ""}, and any case light that supports Windows Dynamic Lighting.</p>
             <p><b className="text-ink">Older boards, graphics cards, memory, Corsair, NZXT and others.</b> These need OpenRGB, a free program. Set it up with the button above, or open your own copy and press Start Server in its SDK Server tab. The app talks to it on this PC only.</p>

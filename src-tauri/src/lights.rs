@@ -4,6 +4,7 @@
 //! if the user runs it or lets the app start it. Keyboards, mice and other things on the desk are left alone.
 use crate::asrock_lights::{Asrock, Zone};
 use crate::asus_lights::Asus;
+use crate::bluetooth_lights::{Air, Strip};
 use crate::board_lights::{self, Board, Port, STRIP, built_in};
 use crate::controller::Controller;
 pub use crate::effects::rgb;
@@ -46,6 +47,8 @@ pub struct Lights {
     pub full_strips: bool,
     /// The app starts OpenRGB without a window, for lights only OpenRGB can reach.
     pub openrgb: bool,
+    /// Boxes and strips the user picked from what was found over Bluetooth.
+    pub bluetooth: Vec<Strip>,
 }
 
 fn one_or_old<'de, D: Deserializer<'de>>(d: D) -> Result<Light, D::Error> {
@@ -62,7 +65,7 @@ fn one_or_old<'de, D: Deserializer<'de>>(d: D) -> Result<Light, D::Error> {
 
 impl Default for Lights {
     fn default() -> Self {
-        Self { on: false, together: true, light: Light::default(), own: BTreeMap::new(), full_strips: false, openrgb: false }
+        Self { on: false, together: true, light: Light::default(), own: BTreeMap::new(), full_strips: false, openrgb: false, bluetooth: vec![] }
     }
 }
 
@@ -71,6 +74,10 @@ impl Lights {
         if self.own.len() > 100 || self.own.keys().any(|k| k.len() > 500) {
             return Err("Too many lights".into());
         }
+        if self.bluetooth.len() > 12 {
+            return Err("Up to 12 Bluetooth lights work at once".into());
+        }
+        self.bluetooth.iter().try_for_each(Strip::validate)?;
         std::iter::once(&self.light).chain(self.own.values()).try_for_each(Light::validate)
     }
 
@@ -91,11 +98,11 @@ pub struct Found {
     about: String,
     /// How many can have their own colour.
     lights: usize,
-    /// "board", "windows" or "openrgb"
+    /// "board", "windows", "openrgb" or "bluetooth"
     through: &'static str,
     /// One colour for all of it, so it stays calm while a pattern moves around the fans.
     calm: bool,
-    /// Windows gives its lights to one app at a time, usually the one in front.
+    /// Windows gives its lights to one app at a time, usually the one in front. One on Bluetooth may be away.
     ready: bool,
 }
 
@@ -125,6 +132,7 @@ enum Way {
     Usb(usize, usize),
     Windows(LampArray),
     OpenRgb(usize),
+    Air(Air),
 }
 
 impl Way {
@@ -134,7 +142,7 @@ impl Way {
             Way::Board(..) => built_in(l),
             Way::Asrock(zone) => zone.built_in(l),
             // These keep the last colours they were sent.
-            Way::Usb(..) => l.more.is_empty() && matches!(l.effect, Effect::Off | Effect::Steady),
+            Way::Usb(..) | Way::Air(_) => l.more.is_empty() && matches!(l.effect, Effect::Off | Effect::Steady),
             _ => false,
         }
     }
@@ -219,7 +227,7 @@ struct Rig {
 
 impl Rig {
     /// Adds what is missing and leaves what already works alone.
-    fn look(&mut self, model: Option<&str>) {
+    fn look(&mut self, model: Option<&str>, bluetooth: &[Strip]) {
         if self.boards.is_empty() {
             self.boards = Board::open_all();
             let all: Vec<_> = self.boards.iter().enumerate().flat_map(|(n, b)| b.places(model).into_iter().map(move |p| (n, p))).collect();
@@ -251,6 +259,14 @@ impl Rig {
             if self.devices.iter().all(|d| d.found.id != id) {
                 let lights = array.LampCount().unwrap_or(0).clamp(0, 2000) as usize;
                 self.add(id, &name, "Through Windows Dynamic Lighting", lights, "windows", Way::Windows(array));
+            }
+        }
+        for strip in bluetooth {
+            let id = format!("bluetooth:{}", strip.address);
+            if self.devices.iter().all(|d| d.found.id != id)
+                && let Some(air) = Air::new(strip)
+            {
+                self.add(id, &strip.name, "Over Bluetooth", 1, "bluetooth", Way::Air(air));
             }
         }
         self.look_openrgb();
@@ -299,6 +315,12 @@ impl Rig {
         }
     }
 
+    /// Another program may have changed the lights, so everything is sent again.
+    fn send_again(&mut self) {
+        self.boards.iter_mut().for_each(Board::doubt);
+        self.devices.iter_mut().for_each(|d| d.shown = None);
+    }
+
     fn drop_openrgb(&mut self) {
         self.openrgb = None;
         self.devices.retain(|d| !matches!(d.way, Way::OpenRgb(_)));
@@ -320,6 +342,9 @@ impl Rig {
                     d.shown = None;
                     continue;
                 }
+            }
+            if let Way::Air(air) = &d.way {
+                d.found.ready = air.ready();
             }
             if self.last && light.moves() && !d.way.alone(&light) {
                 light.effect = Effect::Steady;
@@ -354,6 +379,7 @@ impl Rig {
                 (Way::Usb(n, place), next) => {
                     self.usb.get_mut(*n).ok_or("The lighting controller on the motherboard is gone")?.1.show(*place, &next.colors(d.found.lights, pc))?;
                 }
+                (Way::Air(air), next) => air.show(next.colors(1, pc).first().copied().unwrap_or_default()),
                 (Way::Windows(array), Shown::Colors(c)) => {
                     let colors: Vec<Color> = c.iter().map(|&[r, g, b]| Color { A: 255, R: r, G: g, B: b }).collect();
                     let all: Vec<i32> = (0..colors.len() as i32).collect();
@@ -493,6 +519,8 @@ impl Engine {
         let (mut looked, mut lit) = (false, false);
         let mut retry: Option<Instant> = None;
         let mut others = vec![];
+        let mut strips: Vec<Strip> = vec![];
+        let mut asked = Lights::default();
         let maker = model.as_deref().and_then(board_maker);
         let mut parts = String::new();
         let mut helper = Helper::default();
@@ -516,13 +544,16 @@ impl Engine {
                     return;
                 }
             }
+            // One that was added or removed.
+            let restart = restart || strips != want.bluetooth;
+            strips.clone_from(&want.bluetooth);
             let retrying = retry.is_some_and(|at| at <= Instant::now());
             if restart || retrying {
                 rig = Rig::default();
                 retry = None;
             }
             if look || ((want.on || looked) && (!looked || restart || retrying)) {
-                rig.look(model.as_deref());
+                rig.look(model.as_deref(), &strips);
                 (others, parts) = usb_parts(&board_lights::interfaces());
                 looked = true;
             }
@@ -545,10 +576,15 @@ impl Engine {
                 }
                 if rig.openrgb.as_ref().is_some_and(OpenRgb::changed) {
                     rig.drop_openrgb();
-                    rig.look(model.as_deref());
+                    rig.look(model.as_deref(), &strips);
                 }
             }
 
+            // What the user picks always takes, whatever happened to the controller before.
+            if asked != want {
+                asked.clone_from(&want);
+                rig.send_again();
+            }
             let mut problem = None;
             if want.on && retry.is_none() {
                 problem = rig.show(&want, test.as_deref(), clock(), pc).err();
@@ -567,7 +603,7 @@ impl Engine {
                 Some(1.0 / FPS)
             } else if rig.rising || test.is_some() {
                 Some(0.1)
-            } else if used().any(|(d, l)| follows(&l) || d.found.through == "windows") || rig.openrgb.is_some() || patience.is_some() {
+            } else if used().any(|(d, l)| follows(&l) || matches!(d.found.through, "windows" | "bluetooth")) || rig.openrgb.is_some() || patience.is_some() {
                 Some(1.0)
             } else {
                 None
@@ -744,9 +780,13 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "changes the real lights: EFFECT, COLORS (#rrggbb,...) and SECS"]
+    #[ignore = "changes the real lights: PLAY_REAL_LIGHTS=yes, EFFECT, COLORS (#rrggbb,...) and SECS"]
     fn real_lights_play() {
         let var = |n: &str| std::env::var(n).ok();
+        // Running every ignored test must never reach the lights. The app would not notice that they changed.
+        if var("PLAY_REAL_LIGHTS").as_deref() != Some("yes") {
+            return println!("Left alone. Set PLAY_REAL_LIGHTS=yes to change the real lights.");
+        }
         let mut colors = var("COLORS").unwrap_or("#ff0000".into()).split(',').map(String::from).collect::<Vec<_>>();
         let light = Light {
             effect: serde_json::from_value(var("EFFECT").unwrap_or("rainbow".into()).into()).unwrap(),

@@ -349,25 +349,58 @@ fn healthy(provider: u32) -> Option<bool> {
     }
 }
 
+/// Windows also says "off" while it starts and its Security Center hasn't heard from anyone yet, so that counts only when
+/// nothing proves otherwise and it stays that way.
+fn certain(says: Option<bool>, proof: impl FnOnce() -> bool, off_since: &mut Option<Instant>) -> Option<bool> {
+    const LONG_ENOUGH: Duration = Duration::from_secs(5 * 60);
+    if says != Some(false) || proof() {
+        *off_since = None;
+        return says.map(|_| true);
+    }
+    (off_since.get_or_insert_with(Instant::now).elapsed() >= LONG_ENOUGH).then_some(false)
+}
+
+#[derive(Deserialize)]
+struct Defender {
+    #[serde(rename = "RealTimeProtectionEnabled")]
+    on: bool,
+    #[serde(rename = "AntivirusSignatureAge")]
+    days_old: u32,
+}
+
+fn defender_works() -> bool {
+    wmi::WMIConnection::with_namespace_path(r"ROOT\Microsoft\Windows\Defender")
+        .and_then(|c| c.raw_query::<Defender>("SELECT RealTimeProtectionEnabled, AntivirusSignatureAge FROM MSFT_MpComputerStatus"))
+        .is_ok_and(|l| l.first().is_some_and(|d| d.on && d.days_old < 7))
+}
+
 #[derive(Deserialize)]
 struct Product {
     #[serde(rename = "displayName")]
     name: String,
+    #[serde(rename = "pathToSignedProductExe")]
+    path: Option<String>,
 }
 
-fn protection() -> Protection {
+/// An antivirus that was removed can stay on Windows' list for years.
+fn still_there(p: &Product) -> bool {
+    p.path.as_deref().is_none_or(|p| !p.contains(r":\") || std::path::Path::new(p.trim_matches('"')).exists())
+}
+
+/// `off_since` is for the antivirus and the firewall.
+fn protection(off_since: &mut [Option<Instant>; 2]) -> Protection {
     let names = wmi::WMIConnection::with_namespace_path(r"ROOT\SecurityCenter2")
-        .and_then(|c| c.raw_query::<Product>("SELECT displayName FROM AntiVirusProduct"))
-        .map(|l| l.into_iter().map(|p| p.name).collect())
+        .and_then(|c| c.raw_query::<Product>("SELECT displayName, pathToSignedProductExe FROM AntiVirusProduct"))
+        .map(|l| l.into_iter().filter(still_there).map(|p| p.name).collect())
         .unwrap_or_default();
     let uac: Option<u32> = RegKey::predef(HKEY_LOCAL_MACHINE)
         .open_subkey(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System")
         .and_then(|k| k.get_value("EnableLUA"))
         .ok();
     Protection {
-        antivirus: healthy(WSC_SECURITY_PROVIDER_ANTIVIRUS.0 as u32),
+        antivirus: certain(healthy(WSC_SECURITY_PROVIDER_ANTIVIRUS.0 as u32), defender_works, &mut off_since[0]),
         antivirus_names: names,
-        firewall: healthy(WSC_SECURITY_PROVIDER_FIREWALL.0 as u32),
+        firewall: certain(healthy(WSC_SECURITY_PROVIDER_FIREWALL.0 as u32), crate::firewall::is_on, &mut off_since[1]),
         uac: uac.map(|v| v != 0),
     }
 }
@@ -454,12 +487,13 @@ pub struct Watcher {
     names: Every,
     addresses: Every,
     slow: Every,
+    off_since: [Option<Instant>; 2],
 }
 
 impl Watcher {
     pub fn new() -> Option<Self> {
         let every = |s| Every(Duration::from_secs(s), None);
-        Some(Self { system: System::new().ok()?, signatures: HashMap::new(), seen: None, saved: HashMap::new(), names: every(20), addresses: every(10), slow: every(60) })
+        Some(Self { system: System::new().ok()?, signatures: HashMap::new(), seen: None, saved: HashMap::new(), names: every(20), addresses: every(10), slow: every(60), off_since: [None; 2] })
     }
 
     /// `fresh` looks at the file again, which a new start of the program calls for.
@@ -565,7 +599,14 @@ impl Watcher {
                     (e, s)
                 })
                 .collect();
-            let protection = protection();
+            let protection = protection(&mut self.off_since);
+            // Also forgets that it was marked as fine, so the next time it is really off isn't kept quiet.
+            for (key, on) in [("protection|antivirus", protection.antivirus), ("protection|firewall", protection.firewall), ("protection|uac", protection.uac)] {
+                if on == Some(true) {
+                    db().delete_alert(key).map_err(text)?;
+                    self.saved.remove(key);
+                }
+            }
             let settings = settings_now();
             found.extend(judge_protection(&protection));
             found.extend(self.changes(&mut db(), &entries, &settings, &procs).map_err(text)?);
@@ -772,6 +813,26 @@ mod tests {
         let f = judge_settings(&map(&[("hosts", ""), ("proxy", "")]), &map(&[("hosts", "6.6.6.6 bank.pl"), ("proxy", "")]));
         assert_eq!((f.len(), f[0].severity), (1, Severity::Medium));
         assert_eq!(f[0].evidence, ["Before: nothing", "Now: 6.6.6.6 bank.pl"]);
+    }
+
+    #[test]
+    fn protection_counts_as_off_only_when_it_stays_off() {
+        let mut since = None;
+        assert_eq!(certain(Some(false), || false, &mut since), None);
+        assert!(since.is_some());
+        assert_eq!(certain(Some(false), || true, &mut since), Some(true));
+        assert_eq!(since, None);
+        since = Instant::now().checked_sub(Duration::from_secs(301));
+        assert_eq!(certain(Some(false), || false, &mut since), Some(false));
+        assert_eq!(certain(None, || false, &mut since), None);
+        assert_eq!(since, None);
+        assert_eq!(certain(Some(true), || false, &mut since), Some(true));
+    }
+
+    #[test]
+    #[ignore = "needs this PC's own protection to be on"]
+    fn windows_proves_its_own_protection() {
+        assert!(defender_works() && crate::firewall::is_on());
     }
 
     #[test]

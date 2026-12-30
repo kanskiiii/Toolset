@@ -189,6 +189,14 @@ pub fn view() -> Result<View, String> {
     Ok(View { profiles, rules, blocked: blocked() })
 }
 
+/// Whether Windows' own firewall guards every network that is connected now.
+pub fn is_on() -> bool {
+    let Ok(policy) = policy() else { return false };
+    let current = unsafe { policy.CurrentProfileTypes() }.unwrap_or(0);
+    let on = |bit: i32| unsafe { policy.get_FirewallEnabled(NET_FW_PROFILE_TYPE2(bit)) }.is_ok_and(|v| v.as_bool());
+    current != 0 && [1, 2, 4].into_iter().filter(|bit| current & bit != 0).all(on)
+}
+
 /// Turns exactly the rule the user confirmed on or off.
 pub fn switch(id: &str, on: bool) -> Result<(), String> {
     let rules = each_rule(&policy()?)?;

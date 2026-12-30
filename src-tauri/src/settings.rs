@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 
 /// The names in styles.css. The light ones come last.
-const THEMES: [&str; 10] = ["dark", "midnight", "ember", "reef", "neon", "mono", "own", "light", "sakura", "own-light"];
+const THEMES: [&str; 18] = ["dark", "midnight", "ember", "reef", "neon", "mono", "nebula", "galaxy", "hole", "eclipse", "planet", "polar", "warp", "wave", "own", "light", "sakura", "own-light"];
 
 pub const LANGUAGES: [&str; 3] = ["en", "pl", "ru"];
 
@@ -44,6 +44,8 @@ pub struct Settings {
     pub warn_gpu_temp: f64,
     pub warn_disk_pct: f64,
     pub warn_total_watts: f64,
+    /// A soft chime when a limit is passed.
+    pub warn_sound: bool,
 }
 
 impl Default for Settings {
@@ -73,6 +75,7 @@ impl Default for Settings {
             warn_gpu_temp: 83.0,
             warn_disk_pct: 90.0,
             warn_total_watts: 400.0,
+            warn_sound: true,
         }
     }
 }

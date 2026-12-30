@@ -170,6 +170,8 @@ pub struct Board {
     more: Packet,
     /// Headers that take colours from the app instead of running the controller's own effects, once that is known.
     direct: Option<u8>,
+    /// Another program may have changed it since.
+    doubt: bool,
     changed: u16,
 }
 
@@ -180,7 +182,7 @@ impl Board {
             let low = name.to_ascii_lowercase();
             let chip = MODELS.iter().find(|m| low.contains(m.0))?.1;
             let file = OpenOptions::new().read(true).write(true).share_mode(3).open(name).ok().filter(speaks)?;
-            let mut b = Self { file, chip, about: [0; 64], more: [0; 64], direct: None, changed: 0 };
+            let mut b = Self { file, chip, about: [0; 64], more: [0; 64], direct: None, doubt: false, changed: 0 };
             b.about = b.ask(0x60)?;
             if chip == 0x5711 {
                 b.more = b.ask(0x61).unwrap_or([0; 64]);
@@ -225,11 +227,16 @@ impl Board {
     fn set_direct(&mut self, n: u8, on: bool) -> Result<(), String> {
         let (now, bit) = (self.direct.unwrap_or(0), header(n).1);
         let next = if on { now | bit } else { now & !bit };
-        if self.direct != Some(next) {
+        if self.doubt || self.direct != Some(next) {
             self.send(&command(0x32, next))?;
-            self.direct = Some(next);
+            (self.direct, self.doubt) = (Some(next), false);
         }
         Ok(())
+    }
+
+    /// The next message says again who draws the lights, even if nothing seems to have changed.
+    pub fn doubt(&mut self) {
+        self.doubt = true;
     }
 
     /// Hands an effect to the controller, which then runs it alone.

@@ -1,7 +1,7 @@
-import { AppWindow, Bug, CircleCheck, CircleHelp, Cog, ExternalLink, HeartPulse, Network, RefreshCw, TriangleAlert, OctagonAlert, Puzzle, type LucideIcon } from "lucide-react";
+import { Activity, AppWindow, Bug, CircleCheck, CircleHelp, Cog, ExternalLink, HeartPulse, Network, RefreshCw, TriangleAlert, OctagonAlert, Puzzle, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { api, bytes, duration, lastDiagnosis, usePolled, when, type Check, type Diagnosis, type Problem } from "./api";
+import { api, bytes, duration, lastDiagnosis, usePolled, when, type Check, type Diagnosis, type LineTest, type Problem } from "./api";
 import type { PageProps } from "./pages";
 import { verdict } from "./verdict";
 import { Fact, Pane, Panel, Segments, Tabs } from "./ui";
@@ -14,7 +14,7 @@ export const STATES: Record<Check["state"], { word: string; tone: string; icon: 
   good: { word: "Good", tone: "--good", icon: CircleCheck },
 };
 const ORDER = Object.keys(STATES);
-const TOOLS: Record<string, string> = { storage: "Open storage settings", apps: "Open installed apps", update: "Open Windows Update", security: "Open Windows Security", events: "Open Event Viewer", services: "Open Services", devices: "Open Device Manager" };
+const TOOLS: Record<string, string> = { storage: "Open storage settings", apps: "Open installed apps", update: "Open Windows Update", security: "Open Windows Security", events: "Open Event Viewer", services: "Open Services", devices: "Open Device Manager", display: "Open display settings", power: "Open power settings", startup: "Open startup apps" };
 
 /** One piece of the ring for each check, in the colour of its result. */
 function CheckRing({ checks, picked, pick, busy }: { checks: Check[]; picked: string | null; pick: (n: string | null) => void; busy: boolean }) {
@@ -137,10 +137,34 @@ function Services({ d }: { d: Diagnosis }) {
   ]} />;
 }
 
+/** Each try is one bar, so a gap or a spike is seen at once. */
+function Line() {
+  const [test, setTest] = useState<LineTest | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const run = () => { setBusy(true); setError(null); api.testLine().then(setTest, (e) => setError(String(e))).finally(() => setBusy(false)); };
+  return (
+    <Pane title="Where does the connection break?" side={<button className="button main press flex items-center gap-2" disabled={busy} onClick={run}><Activity size={15} aria-hidden />{busy ? "Testing, about 5 seconds…" : test ? "Test again" : "Test my connection"}</button>}>
+      {error && <p role="alert">{error}</p>}
+      {test ? <>
+        <p className="text-[18px] font-semibold" role="status" style={{ color: `var(${test.good ? "--good" : "--low"})` }}>{test.title}</p>
+        <p className="mb-4 text-ink-2">{test.detail}</p>
+        <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">{test.stops.filter((x) => x.tries.length).map((x) => {
+          const got = x.tries.filter((t) => t != null), lost = x.tries.length - got.length, most = Math.max(20, ...got), ms = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)} ms`;
+          return <li key={x.name}>
+            <div className="flex items-baseline justify-between gap-3"><span className="font-medium">{x.name}{x.address && <span className="ml-2 text-[13px] font-normal text-ink-3" translate="no">{x.address}</span>}</span><span className="tabular-nums">{got.length ? ms(got.toSorted((a, b) => a - b)[got.length >> 1]) : "No answer"}</span></div>
+            <div className="tries" aria-hidden>{x.tries.map((t, i) => <i key={i} style={{ height: t == null ? "100%" : `${Math.max(6, (t / most) * 100)}%`, background: `var(${t == null ? "--bad" : "--good"})`, opacity: t == null ? 0.55 : 1, animationDelay: `${i * 14}ms` }} />)}</div>
+            <p className="text-[13px] text-ink-2">{got.length ? `Between ${ms(Math.min(...got))} and ${ms(Math.max(...got))}` : ""}{got.length && lost ? ", " : ""}{lost ? `${lost} of ${x.tries.length} lost` : ""}</p>
+          </li>;
+        })}</ul>
+      </> : <p className="max-w-[78ch] text-ink-2">Shows if the trouble is your Wi-Fi or cable, your provider, or the name server. It sends 25 small pings each to your router, Cloudflare and Google, and looks up five well-known websites. Nothing about you is sent.</p>}
+    </Pane>
+  );
+}
+
 function Net({ d }: { d: Diagnosis }) {
   const { data } = usePolled(() => api.devices(false), "diagnostics", 60_000);
   return (
     <>
+      <Line />
       <div className="grid gap-5 lg:grid-cols-2">
         {data?.networks.map((n) => (
           <Pane key={n.adapter} title={n.adapter}><dl>
@@ -197,7 +221,7 @@ export function DiagnosticsPage({ s, part }: PageProps) {
           <CheckRing checks={checks} picked={picked} pick={pick} busy={busy} />
           <div className="min-w-64 flex-1">
             <h2 className="font-display text-[30px] font-semibold leading-tight" role="status">{error ? "The check did not finish" : !d || busy ? "Asking Windows how it is…" : verdict(d)}</h2>
-            <p className="mt-1 min-h-11 max-w-[56ch] text-ink-2">{error ?? (now ? `${now.name}: ${now.title}` : "Looks at heat, drives, crashes, services, updates and protection. It only reads, and nothing leaves this PC.")}</p>
+            <p className="mt-1 min-h-11 max-w-[56ch] text-ink-2">{error ?? (now ? `${now.name}: ${now.title}` : "Looks at heat, drives, crashes, updates and protection, and if memory, monitor and cable run at full speed. It only reads, and nothing leaves this PC.")}</p>
             <div className="mt-3 flex flex-wrap items-center gap-4">
               <button className="button main press flex items-center gap-2" style={{ "--tone": "#0f9f8f" } as CSSProperties} disabled={busy} onClick={check}><RefreshCw size={15} aria-hidden />{busy ? "Checking…" : "Check again"}</button>
               {d && <span className="text-[13px] text-ink-3">Checked at {new Date(d.at).toLocaleTimeString(locale())}</span>}

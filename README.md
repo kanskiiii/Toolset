@@ -16,14 +16,22 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 <p align="center"><img src="docs/pictures/tour.svg" alt="Pages of the app sliding past: overview, disk city, crypto, lighting, cooler screen, world map and hardware" width="100%"></p>
 
-## What is new in 0.6
+## What is new in 0.7
 
-- **Bill:** what your PC's electricity costs per month, quarter and year, and how long you used it.
-- **Programs:** everything that runs, with buttons to close it or force it to close.
-- **Cooler screen:** moving designs with your temperatures for coolers with a screen, or make your own.
-- **Crypto:** prices of every coin on CoinGecko, with graphs and your own list.
-- **Lights on many more PCs:** MSI, Asus, Lenovo Legion and HP Omen, and OpenRGB set up with one button for the rest.
-- **It opens from Program Files too.** Installed there, it stopped with a message from Microsoft Edge.
+- **Packets:** see what goes in and out of your PC, live, with filters by app, address, port and kind. Save it and open it in Wireshark.
+- **Port check:** which ports your own devices leave open at home, what answers there, and what is worth closing.
+- **AI news:** the newest stories from ten well-known sites.
+- **Eight space themes** with a moving sky behind the glass: a nebula, a galaxy, a black hole, an eclipse and more.
+- **Check my lights:** each light blinks in turn, and the app helps with the ones that stay dark. Some Bluetooth light boxes work too.
+- **Many more cooler screens**, found by themselves.
+- **Diagnostics** explains blue screens and finds out where your connection breaks.
+- **A soft chime** when a temperature, load or drive passes your limit, even in a game.
+- **Fewer false alarms** about the firewall and antivirus.
+
+![The Traffic page in the Nebula theme, with clouds of gas behind the panels](docs/pictures/space.jpg)
+
+> [!IMPORTANT]
+> Packets and Port check are for **your own PC and your own home network**. Please read [Using the network tools fairly](#using-the-network-tools-fairly) first.
 
 **The 12 designs for a cooler's screen**, moving as they do in the app, here with sample readings:
 
@@ -53,9 +61,9 @@ Live temperatures, load, clocks and memory, with the real name and model of each
 
 **Lighting** gives the lights inside your PC colours and moving effects. They can start with Windows and keep going when the window is closed.
 
-If your lights don't change, hold the LED button on your case for 5 seconds. On many cases that hands the fans over to the motherboard, as long as the fan hub has a cable to its 3-pin lighting header.
+Not sure what the app can reach? Press **Check my lights**. Each light blinks white in turn, and if one stays dark the app shows what helps: a sync button on the remote, a cable that was never plugged in, or Bluetooth.
 
-![The lighting page with a spinning effect, and a green note about the LED button on the case](docs/pictures/lighting.jpg)
+![The lighting page with a drawing of the lights and the check](docs/pictures/lighting.jpg)
 
 ### Watch the world
 
@@ -69,25 +77,48 @@ If your lights don't change, hold the LED button on your case for 5 seconds. On 
 |---|---|
 | **Devices** | What is on your home network, scanned when you open the page |
 | **Traffic** | Which app uses the connection, and how much each day |
+| **Packets** | What goes in and out of this PC, with filters, details and a file for Wireshark |
+| **Port check** | Open ports on your own home devices, and what they mean |
 | **World map** | Where your PC connects to |
 | **Programs** | What runs right now, how much it uses, and buttons to close it |
 | **Bill** | The cost of your PC by month, quarter and year, also as a table for Excel |
 | **Cooler screen** | 12 moving designs, your own pictures and readings, on a cooler with a screen |
 | **Crypto** | Prices, graphs and a list of your coins |
+| **AI news** | New stories from ten sites, with search. Clicking one opens the site |
 | **Security** | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
-| **Diagnostics** | A health check of heat, drives, crashes and updates |
+| **Diagnostics** | A health check of heat, drives, crashes, updates and speed, blue screens explained, and a connection test |
 | **Test bench** | Tests for the keyboard, mouse, screen and sound |
 | **Reports** | What you choose, as PDF, CSV, text or JSON |
 
-The app speaks English, Polish and Russian. The setup window is in English. There are eight themes, and you can make your own.
+The app speaks English, Polish and Russian. The setup window is in English. There are 16 themes, and you can make your own.
 
 ![The overview in English, Polish and Russian](docs/pictures/languages.jpg)
 
-![Eight themes and one of your own](docs/pictures/themes.jpg)
+![Eight space themes and eight calm ones](docs/pictures/themes.jpg)
 
 The tabs and window buttons can also be on the right.
 
 ![Settings with the tabs and window buttons on the right](docs/pictures/right-side.jpg)
+
+## Using the network tools fairly
+
+**Packets** and **Port check** do a small part of what Wireshark and Nmap do. Such tools are normal for looking after your own things. Used on someone else's, they can break the law or the rules of a workplace, school or internet provider, and that differs by country.
+
+**Use them only on a PC and a network that are yours, or where the owner said yes.** At work, at school or as a guest, ask first. If other people use the PC, tell them before you read its traffic. What you do with these tools is your responsibility.
+
+| | Packets | Port check |
+|---|---|---|
+| **When it runs** | After you press Start. It stops when you leave the page | After you press Check and confirm |
+| **What it reaches** | What passes through this PC's own network adapters | Devices on the home network this PC is connected to. Addresses on the internet are refused |
+| **What it does** | Reads. It can't change, block or send packets | Knocks on ports and reads what a service says about itself. It tries no passwords and uses no security holes |
+| **What it keeps** | Who talks to whom and how much, in memory only: the newest 30,000 packets | The last result, in memory only |
+
+- **Contents are off.** Normally the app throws away what is inside a packet. You can turn on **Keep contents too**, after a warning, because unencrypted traffic can hold private things, even passwords. Encrypted traffic stays unreadable: the app doesn't decrypt anything.
+- **Saved files are private.** A file for Wireshark goes to your Downloads folder and nowhere else. It holds addresses, and contents if you kept them. Look at it before you share it.
+- **A port check can be noticed.** Some routers and antivirus programs report it, and a fragile device can get confused. The app never asks printers for a web page, because some would print the question.
+- **The results are hints.** An open port isn't a danger by itself, and the kind of device is a guess.
+
+There is no hidden mode, and please don't ask for one. Found a security problem in the app itself? See [SECURITY.md](SECURITY.md).
 
 ## Installing
 
@@ -104,14 +135,16 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 - Made for and tested on one Windows 11 PC. Other PCs may show less. Tell me in [Issues](https://github.com/kanskiiii/Toolset/issues).
 - **Graphics cards:** NVIDIA, AMD and Intel. Power is read on NVIDIA and AMD cards. AMD and Intel support is new and hasn't been tried on real cards yet.
 - **Lights:** tried on one Gigabyte board, where they work. By their makers' lighting controllers the app also reaches other Gigabyte boards, MSI, Asus, newer ASRock boards, and Lenovo Legion and HP Omen PCs. None of those has been confirmed on a real PC yet, and on the one ASRock board tried, the lights didn't react. Older boards, graphics cards, memory and other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which the app can set up for you.
-- **Cooler screens:** Corsair, Lian Li and some Thermalright screens over USB, NZXT Kraken through NZXT CAM, and any small screen that Windows sees as a monitor. None has been tried on a real cooler yet, so please tell me how it goes.
+- **Cooler screens:** Corsair, NZXT, DeepCool, Lian Li, Thermalright, Thermaltake and LovingCool over USB, small USB screens for inside the case, and any small screen that Windows sees as a monitor. The app lists which models. None has been tried on a real cooler yet, so please tell me how it goes.
+- **Bluetooth light boxes:** a few common kinds. Not tried on real ones yet. A box that only listens to its own radio or infrared remote can't be reached by a PC. Often a sync button on that remote hands the lights to the motherboard.
+- **Packets:** tried with a network cable on Windows 11. Wi-Fi and Windows 10 are untested.
 - **Not available:** fan speeds, and motherboard and drive power. Windows offers no reading for them without a kernel driver, or at all.
 
 ## What the numbers mean
 
 - **Measured:** CPU power comes from the processor's energy counters, GPU power from the NVIDIA or AMD driver, and wall power from a Shelly plug if you connect one.
 - **Estimated:** whole PC = (CPU + GPU + an allowance for other parts) / power supply efficiency. You can change both in Settings.
-- **Data per app** counts sizes and addresses, never contents, and only while the app is open.
+- **Data per app** on the Traffic page counts sizes and addresses, never contents, and only while the app is open.
 - **Places on the map** are estimates for a network. An address that isn't in the file stays unknown.
 - **Alerts** say what looked unusual and why. They don't replace an antivirus.
 - **Firewall:** nothing changes without a confirmation, and only rules made in the app can be deleted there.
@@ -121,6 +154,10 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 Nothing about you or your PC is uploaded. The app makes one request to the internet by itself: when its window opens, and every few hours after that, it asks github.com for the newest version number. You can turn that off in Settings, General. The rest happens only when you open a page or ask for it:
 
 - **Devices:** a request to each address on your home network, and name lookups through your DNS server. This runs when you open the page and every two minutes while it stays open. In Settings, General you can turn that off, so it runs only when you press Scan. Do that on a network that isn't yours.
+- **Packets:** nothing is sent. Names come from what your PC looked up anyway.
+- **Port check**, when you confirm it: connections to the home devices you picked, and a ping to each.
+- **Connection test** in Diagnostics, when you press it: 25 pings each to your router, Cloudflare (1.1.1.1) and Google (8.8.8.8), and a name lookup for www.microsoft.com, www.wikipedia.org, github.com, www.cloudflare.com and store.steampowered.com.
+- **AI news**, while its page is open, every five minutes: TechCrunch, The Verge, Ars Technica, The Decoder, MIT Technology Review, OpenAI, Google, Google DeepMind, Hugging Face and Hacker News. They see your IP address. Stories open in your browser.
 - **Smart plug:** a request to the address you enter.
 - **Location data:** a download of about 65 MB from download.db-ip.com. Your connections are never sent.
 - **Threat list:** a small download from www.spamhaus.org.
@@ -131,7 +168,7 @@ Nothing about you or your PC is uploaded. The app makes one request to the inter
 
 The screen of an NZXT Kraken gets its picture from an address that only your own PC can open, and only while you have it turned on.
 
-Reports are saved only when you press a button. They can hold your computer's name, addresses and programs, so read one before you share it.
+Reports and packet files are saved only when you press a button. They can hold your computer's name, addresses and programs, so read one before you share it.
 
 ## Good to know
 
@@ -155,4 +192,8 @@ The Rust code in `src-tauri/src` reads the PC, and the React code in `src` draws
 
 ## Licence
 
-[MIT](LICENSE). The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. How lighting controllers and cooler screens want to be spoken to was learned from the [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), [liquidctl](https://github.com/liquidctl/liquidctl), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub), lian-li-linux and thermalright-lcd-control projects. Thank you. Core Temp belongs to its author and isn't part of this project.
+[MIT](LICENSE): free to use, change and share. It comes as it is, without any warranty, and the author isn't liable for damage from using it. The licence has the exact words.
+
+This is a hobby project. It isn't connected to or endorsed by any company or project named here, and their names and logos belong to them. That includes Wireshark, Nmap, Microsoft, the makers of the hardware and the news sites. Prices and news come from others and can be wrong or late. **Nothing in the app is financial advice.**
+
+The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. How lighting controllers and cooler screens want to be spoken to was learned from the [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), [liquidctl](https://github.com/liquidctl/liquidctl), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub), lian-li-linux and thermalright-lcd-control projects. Thank you. Core Temp belongs to its author and isn't part of this project.

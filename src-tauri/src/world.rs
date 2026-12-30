@@ -37,7 +37,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn fetch(url: &str) -> Result<Vec<u8>, String> {
+pub fn fetch(url: &str) -> Result<Vec<u8>, String> {
     const MOST: u64 = 32 << 20;
     let (body, _) = geo::open(url, 40).map_err(|e| match e {
         Problem::Missing => "The source has nothing for this".to_string(),

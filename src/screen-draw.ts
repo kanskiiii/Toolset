@@ -76,8 +76,8 @@ export class Painter {
     } else {
       // Half the dots of a large monitor are plenty for soft light, and spare the graphics card.
       const k = Math.min(1, 720 / Math.max(w, h));
-      const made = d.scene === "plain" ? null : paint(d.scene, Math.round(w * k), Math.round(h * k), this.time, d.a, d.b);
-      if (made) c.drawImage(made, 0, 0, w, h);
+      const sw = Math.round(w * k), sh = Math.round(h * k), made = d.scene === "plain" ? null : paint(d.scene, sw, sh, this.time, d.a, d.b);
+      if (made) c.drawImage(made, 0, made.height - sh, sw, sh, 0, 0, w, h);
       else {
         const g = c.createRadialGradient(w * 0.3, h * 0.2, 0, w / 2, h / 2, Math.max(w, h) * 0.75);
         g.addColorStop(0, d.a);

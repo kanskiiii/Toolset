@@ -409,6 +409,10 @@ impl Db {
         tx.commit()
     }
 
+    pub fn delete_alert(&mut self, key: &str) -> Result<()> {
+        self.0.execute("DELETE FROM alerts WHERE key = ?1", [key]).map(drop)
+    }
+
     pub fn alerts(&self) -> Result<Vec<Alert>> {
         let rows: Vec<(i64, i64, bool, String)> = self
             .0
@@ -639,6 +643,8 @@ mod tests {
         d.save_alerts(2, &[f]).unwrap();
         let a = d.alerts().unwrap();
         assert_eq!((a.len(), a[0].first, a[0].last, a[0].dismissed), (1, 1, 2, true));
+        d.delete_alert("k").unwrap();
+        assert!(d.alerts().unwrap().is_empty());
     }
 
     #[test]

@@ -70,6 +70,16 @@
 [data-theme="ember"] { --night: rgb(29 11 8 / 0.97); --glow: 56%; --solid: #3a1712; --pane: rgb(32 11 8 / 0.8); --well: rgb(16 4 2 / 0.55); --ink-2: #fae4dc; --ink-3: #ecccc0; --accent: #ff7a3d; --l1: #c2261a; --l2: #ff7a1a; --l3: #a5164f; }
 [data-theme="reef"] { --night: rgb(4 25 32 / 0.97); --glow: 54%; --solid: #07343c; --pane: rgb(3 26 32 / 0.8); --well: rgb(0 12 16 / 0.52); --ink-2: #dcf3f2; --ink-3: #bfdfdf; --accent: #22c7b0; --l1: #0077b0; --l2: #00a98f; --l3: #1f8f4e; }
 [data-theme="neon"] { --night: rgb(12 3 28 / 0.98); --glow: 66%; --solid: #240a45; --pane: rgb(12 3 28 / 0.84); --edge: rgb(0 229 255 / 0.32); --shine: rgb(0 229 255 / 0.4); --well: rgb(3 0 12 / 0.6); --ink-2: #ecdcff; --ink-3: #d6c0f2; --accent: #ff3dc8; --l1: #0091ff; --l2: #ff1fa8; --l3: #6a1bff; }
+/* Space. The panes are nearly solid, so text never competes with what moves behind them. */
+[data-theme="nebula"], [data-theme="galaxy"], [data-theme="hole"], [data-theme="eclipse"], [data-theme="planet"], [data-theme="polar"], [data-theme="warp"], [data-theme="wave"] { --night: #03030a; --glow: 0%; --pane-raised: rgb(255 255 255 / 0.11); --well: rgb(0 0 0 / 0.52); --edge: rgb(255 255 255 / 0.2); --shine: rgb(255 255 255 / 0.3); --drop: 0 18px 40px -18px rgb(0 0 0 / 0.95); }
+[data-theme="nebula"] { --solid: #171033; --pane: rgb(14 9 36 / 0.88); --ink-2: #e8e2fb; --ink-3: #d0c8ea; --accent: #c06bff; --l1: #3b34ff; --l2: #ff3f9e; --l3: #7a2ae0; }
+[data-theme="galaxy"] { --solid: #101832; --pane: rgb(8 13 32 / 0.88); --ink-2: #e2e8fb; --ink-3: #c8d1ea; --accent: #7f9bff; --l1: #4b6bff; --l2: #ffc38a; --l3: #2a3a9a; }
+[data-theme="hole"] { --solid: #1d1210; --pane: rgb(17 10 9 / 0.88); --ink-2: #f6e8e0; --ink-3: #dfcbc0; --accent: #ff9248; --l1: #e0461a; --l2: #ffc070; --l3: #6a2210; }
+[data-theme="eclipse"] { --solid: #1a1226; --pane: rgb(14 9 22 / 0.88); --ink-2: #f0e6f6; --ink-3: #d8c9e2; --accent: #ffa35c; --l1: #ff9a4a; --l2: #7a3cff; --l3: #3a1a6a; }
+[data-theme="planet"] { --solid: #14132e; --pane: rgb(10 9 30 / 0.88); --ink-2: #e8e6fa; --ink-3: #cfcbe8; --accent: #ffb27a; --l1: #5a5cff; --l2: #ffb27a; --l3: #3a2a8a; }
+[data-theme="polar"] { --solid: #0a1f24; --pane: rgb(4 16 22 / 0.88); --ink-2: #dcf5ee; --ink-3: #bfe0d6; --accent: #35dba4; --l1: #1fe0a0; --l2: #7a5cff; --l3: #0a5a7a; }
+[data-theme="warp"] { --solid: #0f1830; --pane: rgb(6 11 26 / 0.88); --ink-2: #e2ecfb; --ink-3: #c6d4ea; --accent: #6bb6ff; --l1: #4fa8ff; --l2: #c79bff; --l3: #1a3a7a; }
+[data-theme="wave"] { --solid: #260f3c; --pane: rgb(20 7 34 / 0.88); --edge: rgb(255 140 210 / 0.26); --ink-2: #f8e2f5; --ink-3: #e2c6e2; --accent: #ff6fbe; --l1: #ff4fa8; --l2: #7a35e8; --l3: #3a1a8a; }
 [data-theme="mono"] { --night: #17181b; --glow: 26%; --solid: #26282d; --pane: rgb(28 30 34 / 0.9); --well: rgb(0 0 0 / 0.36); --ink-2: #e2e4e9; --ink-3: #c6c9d1; --accent: #a9b4c8; --l1: #5a6373; --l2: #474c57; --l3: #6b7280; }
 [data-theme="sakura"] { --night: rgb(255 233 241 / 0.98); --glow: 44%; --solid: #fffafc; --edge: rgb(140 30 84 / 0.2); --drop: 0 18px 38px -24px rgb(140 30 84 / 0.5); --well: rgb(140 30 84 / 0.08); --ink: #35091f; --ink-2: #5c2440; --ink-3: #713653; --accent: #c9276f; --l1: #ff9ac4; --l2: #ffb38a; --l3: #c9a0ff; }
 /* Made from the three colours the user picks. Lightness is fixed and colour is limited, so text stays readable over any choice. */
@@ -106,6 +116,9 @@
   &[data-page="bill"] { --light-1: #c07a10; --light-2: #0a9a74; --light-3: #5a48e0; }
   &[data-page="crypto"] { --light-1: #d9780c; --light-2: #6a35f5; --light-3: #0a9a74; }
   &[data-page="screen"] { --light-1: #00a8c8; --light-2: #b02ae0; --light-3: #ff5a5a; }
+  &[data-page="packets"] { --light-1: #0a8f5c; --light-2: #1a72ff; --light-3: #7a3cf5; }
+  &[data-page="ports"] { --light-1: #c2572f; --light-2: #0090c8; --light-3: #b0459a; }
+  &[data-page="news"] { --light-1: #e0457a; --light-2: #4a48f0; --light-3: #00a39a; }
   &[data-page="settings"] { --light-1: #5a48d8; --light-2: #8a45c8; --light-3: #3a62d0; }
 }
 
@@ -463,7 +476,11 @@ tbody tr.row:not(.live), .rows li { animation: row-in 0.38s cubic-bezier(0.2, 1,
 .place > i { flex: none; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.25); }
 @media (max-width: 1040px) { .lights-top { grid-template-columns: minmax(0, 1fr); } }
 
-.case-button { --tone: var(--good); display: flex; align-items: center; gap: 16px; padding: 16px 20px; background: linear-gradient(120deg, color-mix(in oklab, var(--good) 34%, transparent), color-mix(in oklab, var(--good) 12%, transparent)), var(--pane); box-shadow: inset 0 0 0 2px var(--good); }
+.check-now { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+/* Blinks as the real light does during the check. */
+.blinker { width: 54px; height: 54px; border-radius: 50%; background: #fff; box-shadow: 0 0 26px #fff, 0 0 0 1px var(--edge); animation: blinker 0.7s steps(2, jump-none) infinite; }
+@keyframes blinker { to { opacity: 0.12; box-shadow: 0 0 0 1px var(--edge); } }
+@media (prefers-reduced-motion: reduce) { .blinker { animation-duration: 2.4s; } }
 
 /* This row stands in a narrow column, so its words get all the room but the switch's. */
 .stay > * { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
@@ -588,3 +605,85 @@ button.ends[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .output:is(:hover, :focus-visible) { scale: 1.015; }
 
 .coin[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* One bar for each try of the connection test. */
+.tries { display: flex; align-items: flex-end; gap: 2px; height: 46px; margin: 6px 0 4px; padding: 4px; border-radius: 10px; background: var(--well); }
+.tries i { flex: 1; min-width: 2px; border-radius: 3px; transform-origin: bottom; animation: try-up 0.4s var(--ease, ease-out) backwards; }
+@keyframes try-up { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .tries i { animation: none; } }
+
+/* AI news. The newest headlines pass by once, slowly, and stop under the pointer. */
+.wire { overflow: hidden; border-radius: 14px; background: var(--well); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.wire > div { display: flex; width: max-content; animation: wire linear infinite; }
+.wire:hover > div, .resting .wire > div { animation-play-state: paused; }
+.wire > div > span { display: flex; }
+.wire span span { display: inline-flex; align-items: center; gap: 10px; padding: 9px 20px; white-space: nowrap; font-size: 13px; }
+.wire i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+@keyframes wire { to { transform: translateX(-50%); } }
+.lead-story { position: relative; display: flex; width: 100%; flex-direction: column; align-items: flex-start; gap: 14px; overflow: hidden; padding: 30px 32px; text-align: left; }
+.lead-story::before { content: ""; position: absolute; inset: -40% -10% auto auto; width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--tone) 62%, transparent), transparent); animation: drift-glow 14s ease-in-out infinite alternate; }
+.lead-story > * { position: relative; }
+@keyframes drift-glow { to { transform: translate(-28%, 16%) scale(1.15); } }
+.resting .lead-story::before { animation-play-state: paused; }
+.site { padding: 2px 9px; border-radius: 999px; font-weight: 600; background: color-mix(in oklab, var(--tone) 30%, var(--pane-raised)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 60%, transparent); }
+.fresh { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: #0b7d46; }
+.stories li { position: relative; }
+.stories li > button { display: flex; width: 100%; align-items: flex-start; gap: 14px; padding: 9px 10px; border-radius: 12px; text-align: left; }
+.stories li > button:hover { background: color-mix(in oklab, var(--tone) 16%, var(--well)); }
+.stories i { position: relative; z-index: 1; width: 11px; height: 11px; margin-top: 6px; border-radius: 50%; background: var(--tone); transition: scale 0.3s var(--springy); }
+.stories button:hover i { scale: 1.5; }
+/* The line that joins the dots of a day. */
+.stories li:not(:last-child)::after { content: ""; position: absolute; left: 109px; top: 24px; bottom: -12px; width: 1px; background: var(--edge); }
+@media (prefers-reduced-motion: reduce) { .wire > div, .lead-story::before { animation: none; } }
+
+/* Packets. */
+.rec { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); animation: rec 1.4s ease-in-out infinite; }
+@keyframes rec { 50% { opacity: 0.25; scale: 0.8; } }
+.pace { display: flex; height: 84px; align-items: flex-end; gap: 3px; }
+.pace i { flex: 1; height: 100%; border-radius: 4px; background: linear-gradient(var(--down), color-mix(in oklab, var(--down) 45%, var(--accent))); transform-origin: bottom; transform: scaleY(max(0.02, var(--at))); opacity: 0.55; transition: transform 0.35s var(--springy); }
+.pace[data-live] i { opacity: 1; }
+.shares { display: flex; height: 14px; gap: 2px; overflow: hidden; border-radius: 7px; }
+.shares i { min-width: 3px; border-radius: 3px; transition: flex-grow 0.5s var(--springy); }
+.packets { max-height: 520px; overflow-y: auto; border-radius: 14px; background: var(--well); font-variant-numeric: tabular-nums; }
+.packet { display: grid; width: 100%; grid-template-columns: 96px 16px 84px minmax(90px, 1fr) minmax(150px, 1.7fr) 56px minmax(140px, 1.5fr); align-items: center; gap: 10px; padding: 4px 14px 4px 11px; border-left: 3px solid var(--tone, transparent); text-align: left; font-size: 13px; content-visibility: auto; contain-intrinsic-height: 28px; }
+.packet:nth-child(even) { background: color-mix(in srgb, var(--tone) 7%, transparent); }
+.packet:not(.head):hover { background: color-mix(in srgb, var(--tone) 24%, transparent); }
+.packet[aria-pressed="true"] { background: color-mix(in srgb, var(--tone) 38%, transparent); }
+.packet.head { position: sticky; top: 0; z-index: 1; padding-block: 8px; background: var(--pane-raised); color: var(--ink-2); content-visibility: visible; }
+.hex { overflow-x: auto; padding: 12px 14px; border-radius: 12px; background: var(--pane-raised); font: 12px/1.55 ui-monospace, Consolas, monospace; }
+/* Port check. */
+.target { display: flex; align-items: center; gap: 10px; padding: 9px 14px 9px 10px; border-radius: 14px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
+.target[aria-pressed="true"] { background: color-mix(in oklab, var(--tone) 26%, var(--pane-raised)); box-shadow: inset 0 0 0 2px var(--tone); }
+.door { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--well); animation: door 0.45s var(--springy) backwards; }
+.door[data-look] { background: color-mix(in oklab, var(--fair) 20%, var(--well)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fair) 60%, transparent); }
+@keyframes door { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+.meter[data-busy] i { background: linear-gradient(90deg, var(--tone), color-mix(in oklab, var(--tone) 55%, #fff), var(--tone)); background-size: 200% 100%; animation: busy 1.2s linear infinite; }
+@keyframes busy { to { background-position: -200% 0; } }
+.resting :is(.rec, .meter[data-busy] i) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .rec, .meter i, .door { animation: none !important; } }
+
+/* The sky of the space themes lies behind everything. The strip with the sections and the top edge are darker, because text stands there without a pane. */
+.aurora { position: relative; isolation: isolate; overflow: hidden; }
+.sky { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; opacity: var(--sky, 0.85); pointer-events: none; animation: arrive 0.9s ease; }
+.aurora > .sky:not(.theme-preview > *) { scale: 1.04; transition: translate 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+[data-theme="nebula"] { --sky: 0.58; }
+[data-theme="warp"] { --sky: 0.42; }
+[data-theme="hole"] { --sky: 0.55; }
+.theme-preview .sky { opacity: 1; animation: none; }
+.sky ~ .pane { --pane: rgb(0 0 0 / 0.5); }
+.sky ~ .side { background: linear-gradient(90deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.58)); }
+.sky ~ main > header { background: linear-gradient(rgb(0 0 0 / 0.75), transparent); }
+@media print { .sky { display: none !important; } }
+
+/* Panes further down rise as they come into view. The browser does this by itself, without a script. */
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .page > .pane:nth-child(n + 4) { animation: rise linear backwards; animation-timeline: view(); animation-range: entry 0% entry min(100%, 220px); animation-delay: 0s; }
+  }
+}
+@keyframes rise { from { opacity: 0.25; transform: translateY(34px) scale(0.975); } }
+/* The sections fade out at the ends when there are more than fit. */
+.sections { scroll-padding-block: 36px; mask-image: linear-gradient(transparent, #000 var(--above, 0px), #000 calc(100% - var(--below, 0px)), transparent); animation: more linear both; animation-timeline: scroll(self); }
+@property --above { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --below { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes more { from { --above: 0px; --below: 28px; } 12%, 88% { --above: 28px; --below: 28px; } to { --above: 28px; --below: 0px; } }

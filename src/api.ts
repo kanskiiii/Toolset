@@ -124,6 +124,8 @@ export interface Inventory {
 }
 export interface Check { name: string; state: "good" | "look" | "bad" | "unknown"; title: string; detail: string; tool: string | null }
 export interface Problem { source: string; id: number; count: number; first: number; last: number; message: string; about: string | null; meaning: string | null }
+/** Milliseconds of each try, null when nothing came back. */
+export interface LineTest { good: boolean; title: string; detail: string; stops: { name: string; address: string | null; tries: (number | null)[] }[] }
 export interface Diagnosis {
   at: number; windows: { name: string | null; version: string | null; build: string | null; installed: number | null }; checks: Check[]; errors: Problem[] | null;
   apps: { name: string; version: string | null; publisher: string | null; date: string | null; size: number | null }[];
@@ -135,19 +137,30 @@ export interface Diagnosis {
 export interface ReportTable { title: string | null; columns: string[]; units: string[]; rows: { text: string; value?: number }[][] }
 export interface Section { id: string; title: string; note: string | null; tables: ReportTable[]; history: History | null }
 export interface Report { computer: string | null; made: number; from: string; to: string; sections: Section[] }
-export type ThemeId = "dark" | "midnight" | "ember" | "reef" | "neon" | "mono" | "light" | "sakura" | "own" | "own-light";
+export type ThemeId = "dark" | "midnight" | "ember" | "reef" | "neon" | "mono" | "nebula" | "galaxy" | "hole" | "eclipse" | "planet" | "polar" | "warp" | "wave" | "light" | "sakura" | "own" | "own-light";
 /** The user's three light colours, as #rrggbb. */
 export type Glows = [string, string, string];
 export type Effect = "off" | "steady" | "breathing" | "flashing" | "double_flash" | "heartbeat" | "cycle" | "random" | "spin" | "rainbow" | "flow" | "waves" | "comet" | "chase" | "wipe" | "twinkle" | "fire" | "temperature" | "load";
 /** `more` are the colours after the first. `length` is after how many lights a pattern starts again. */
 export interface Light { effect: Effect; color: string; more: string[]; brightness: number; speed: number; length: number; reverse: boolean }
 /** `own` goes by the id of the device. One that isn't there follows `light`. */
-export interface Lights { on: boolean; together: boolean; light: Light; own: Record<string, Light>; full_strips: boolean; openrgb: boolean }
+export interface Lights { on: boolean; together: boolean; light: Light; own: Record<string, Light>; full_strips: boolean; openrgb: boolean; bluetooth: Strip[] }
+/** A light on Bluetooth. */
+export interface Strip { address: string; name: string }
 /** `file` is null for a folder and for the small files together. `care` says who it belongs to. */
 export interface Block { dir: number; file: number | null; name: string; /** What it takes on the drive, and how long it is. */ size: number; length: number; files: number; folders: number; kind: number; what: "folder" | "file" | "small"; care: "none" | "windows" | "programs"; inside: Block[]; place: string | null }
 export interface Space { drive: string; used: number; root: Block; path: [number, string][]; kinds: number[]; scanned: number; files: number; folders: number; closed: number; /** Bytes of files that have a second name. */ twice: number; secs: number; done: boolean; stopped: boolean; now: string }
 export interface Ending { ending: string; about: string; size: number; files: number }
-export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; calm: boolean; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; waiting: boolean; problem: string | null; others: string[]; asrock: boolean; details: string }
+export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; calm: boolean; through: "board" | "windows" | "openrgb" | "bluetooth"; ready: boolean }[]; board: string | null; openrgb: boolean; waiting: boolean; problem: string | null; others: string[]; asrock: boolean; details: string }
+export interface Packet { n: number; at: number; out: boolean; protocol: string; service: string | null; from: string | null; from_port: number | null; to: string | null; to_port: number | null; app: string | null; host: string | null; size: number; info: string; dropped: boolean }
+export interface PacketDetail { row: Packet; layers: { name: string; rows: [string, string][] }[]; bytes: number[]; cut: number }
+/** `at` of a packet is in microseconds. `pace` is packets in each of the last 60 seconds. */
+export interface PacketView { running: boolean; problem: string | null; wrong: string | null; contents: boolean; seen: number; kept: number; fitting: number; bytes: number; pace: number[]; list: Packet[]; kinds: { name: string; count: number; bytes: number }[]; ends: { address: string; host: string | null; app: string | null; count: number; bytes: number }[] }
+export type Reach = "common" | "first1024" | "all";
+export interface PortView { running: boolean; stopped: boolean; done: number; total: number; hosts: { address: string; ms: number | null; guess: string | null; open: { port: number; service: string | null; says: string | null; note: string | null }[] }[] }
+/** `silent` are the sites that didn't answer. */
+export interface Story { site: string; title: string; about: string; link: string; at: number }
+export interface News { at: number; stories: Story[]; silent: string[] }
 export interface Priced<T> { at: number; data: T; problem: string | null }
 /** Changes are in percent. `best` is the highest price ever, `most` how many there can be. */
 export interface Coin {
@@ -156,15 +169,15 @@ export interface Coin {
 }
 /** `to` is the id of an output. `turn` is in degrees. */
 export interface ScreenConfig { on: boolean; to: string; turn: 0 | 90 | 180 | 270; round: boolean; design: string; own: Design[] }
-export interface ScreenOutput { id: string; name: string; about: string; width: number; height: number; kind: "usb" | "monitor" | "web" }
-export interface ScreenState { config: ScreenConfig; outputs: ScreenOutput[]; kraken: boolean; problem: string | null; address: string | null }
+export interface ScreenOutput { id: string; name: string; about: string; width: number; height: number; /** "numbers" draws its own digits and takes no picture. */ kind: "usb" | "numbers" | "monitor" | "web" }
+export interface ScreenState { config: ScreenConfig; outputs: ScreenOutput[]; /** Connected, but only their maker's program can use them. */ closed: string[]; problem: string | null; address: string | null }
 /** `version` changes with the design, which is only sent when the page has an older one. */
-export interface ScreenView { version: number; design: string; own: Design | null; turn: number; width: number; height: number; format: "jpeg" | "rgb565" | null; values: Values }
+export interface ScreenView { version: number; design: string; own: Design | null; turn: number; width: number; height: number; format: "jpeg" | "rgb565" | "rows" | "bgr" | null; /** How many bytes a JPEG may have. */ most: number; values: Values }
 export interface Settings {
   language: Language; auto_scan: boolean;
   theme: ThemeId; right_side: boolean; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
   start_core_temp: boolean; check_updates: boolean; coins: string[]; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
-  warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number;
+  warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number; warn_sound: boolean;
 }
 export type EnergyPeriods = Record<"today" | "week" | "month", Energy>;
 
@@ -174,6 +187,7 @@ export const lastDiagnosis = () => diagnosis;
 
 export const api = {
   diagnose: () => invoke<Diagnosis>("get_diagnosis").then((d) => (diagnosis = d)),
+  playChime: () => invoke<void>("play_chime"),
   openTool: (name: string) => invoke<void>("open_tool", { name }),
   makeReport: (sections: string[], days: Days) => invoke<Report>("make_report", { sections, ...days }),
   saveReport: (format: string, words: Record<string, string>) => invoke<string>("save_report", { format, words }),
@@ -191,6 +205,8 @@ export const api = {
   spaceEndings: (id: number) => invoke<Ending[] | null>("get_space_endings", { id }),
   spacePath: (dir: number, file: number | null) => invoke<string>("get_space_path", { dir, file }),
   showSpace: (dir: number, file: number | null) => invoke<void>("show_space", { dir, file }),
+  findBluetoothLights: () => invoke<Strip[]>("find_bluetooth_lights"),
+  testLine: () => invoke<LineTest>("test_line"),
   testLight: (id: string) => invoke<void>("test_light", { id }),
   findLights: () => invoke<void>("find_lights"),
   setupOpenRgb: () => invoke<void>("setup_openrgb"),
@@ -219,6 +235,17 @@ export const api = {
   showProgram: (pid: number) => invoke<void>("show_program", { pid }),
   bill: () => invoke<BillDay[]>("get_bill"),
   saveBill: (head: string[]) => invoke<string>("save_bill", { head }),
+  startPackets: (contents: boolean) => invoke<void>("start_packets", { contents }),
+  stopPackets: () => invoke<void>("stop_packets"),
+  clearPackets: () => invoke<void>("clear_packets"),
+  packets: (filter: string) => invoke<PacketView>("get_packets", { filter }),
+  packet: (n: number) => invoke<PacketDetail | null>("get_packet", { n }),
+  savePackets: (filter: string) => invoke<string>("save_packets", { filter }),
+  startPorts: (addresses: string[], reach: Reach) => invoke<void>("start_ports", { addresses, reach }),
+  stopPorts: () => invoke<void>("stop_ports"),
+  ports: () => invoke<PortView>("get_ports"),
+  news: () => invoke<News>("get_news"),
+  openStory: (link: string) => invoke<void>("open_story", { link }),
   coins: (page: number) => invoke<Priced<Coin[]>>("get_coins", { page }),
   coinsOf: (ids: string[]) => invoke<Priced<Coin[]>>("get_coins_of", { ids }),
   findCoins: (text: string) => invoke<Priced<Coin[]>>("find_coins", { text }),
