@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/pictures/banner.png" alt="Ultimate Toolset: see what your PC is really doing. Free, open source, and your readings stay with you." width="100%"></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/hero-still.webp"><img src="docs/pictures/hero.webp" alt="Ultimate Toolset: the tools of the app spiral into a black hole. Many small tools, one app." width="100%"></picture></p>
 
-<p align="center"><a href="https://github.com/kanskiiii/Toolset/releases/latest/download/Ultimate-Toolset-setup.exe"><img src="docs/pictures/download.png" alt="Download for Windows" width="460"></a></p>
+<p align="center"><a href="https://github.com/kanskiiii/Toolset/releases/latest/download/Ultimate-Toolset-setup.exe"><img src="docs/pictures/download.svg" alt="Download for Windows" width="460"></a></p>
 <p align="center">Windows 11. English, Polski, Русский. <a href="https://github.com/kanskiiii/Toolset/releases">All versions</a></p>
 
 > [!NOTE]
@@ -10,9 +10,11 @@
 >
 > If SmartScreen appears, **More info** shows **Run anyway**. If Defender names a threat, leave Defender on and tell me the name in [Issues](https://github.com/kanskiiii/Toolset/issues), so I can sort it out with Microsoft.
 
+## See what your PC is really doing
+
 Ultimate Toolset puts what usually takes many small programs into one: temperatures, power, your network, security, disk space and lights. There is no account, no tracking and no advertising.
 
-![The overview: power, temperatures, load and drives at a glance](docs/pictures/overview.jpg)
+<p align="center"><img src="docs/pictures/tour.svg" alt="Pages of the app sliding past: overview, disk city, crypto, lighting, cooler screen, world map and hardware" width="100%"></p>
 
 ## What is new in 0.6
 
@@ -23,7 +25,9 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 - **Lights on many more PCs:** MSI, Asus, Lenovo Legion and HP Omen, and OpenRGB set up with one button for the rest.
 - **It opens from Program Files too.** Installed there, it stopped with a message from Microsoft Edge.
 
-![The cooler screen page with moving designs to choose from](docs/pictures/cooler-screen.jpg)
+**The 12 designs for a cooler's screen**, moving as they do in the app, here with sample readings:
+
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/designs-still.webp"><img src="docs/pictures/designs.webp" alt="Twelve moving designs: Reactor core, Event horizon, Tesla coil, Mercury, Deep space, Neon tunnel, Northern lights, Neon sunset, Lava lamp, Light speed, Silk and Cockpit" width="100%"></picture></p>
 
 ![The crypto page with the price of Bitcoin over a week](docs/pictures/crypto.jpg)
 
@@ -32,6 +36,8 @@ Everything that changed, version by version, is in the [changelog](CHANGELOG.md)
 ## A quick tour
 
 ### Know your hardware
+
+![The overview: power, temperatures, load and drives at a glance](docs/pictures/overview.jpg)
 
 Live temperatures, load, clocks and memory, with the real name and model of each part. **Power** estimates what the whole PC draws and, once you enter your price, what it costs.
 
