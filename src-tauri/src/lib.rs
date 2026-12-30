@@ -1,4 +1,5 @@
 mod core_temp;
+mod asrock_lights;
 mod autostart;
 mod db;
 mod devices;

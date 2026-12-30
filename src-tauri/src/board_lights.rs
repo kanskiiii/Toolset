@@ -209,7 +209,7 @@ impl Board {
     }
 }
 
-fn interfaces() -> Vec<String> {
+pub fn interfaces() -> Vec<String> {
     let mut size = 0;
     unsafe {
         if CM_Get_Device_Interface_List_SizeW(&mut size, &GUID_DEVINTERFACE_HID, PCWSTR::null(), CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS {

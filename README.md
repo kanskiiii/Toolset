@@ -1,27 +1,53 @@
-# Ultimate Toolset
+<p align="center"><img src="docs/pictures/banner.png" alt="Ultimate Toolset: see what your PC is really doing. Free, open source, and your readings stay with you." width="100%"></p>
 
-A free Windows 11 app that shows what your PC is doing: hardware, power, network, security, disk space and lights. Everything stays on your PC. There is no account and no tracking.
+<p align="center"><a href="https://github.com/kanskiiii/Toolset/releases/latest/download/Ultimate-Toolset-setup.exe"><img src="docs/pictures/download.png" alt="Download for Windows" width="230"></a></p>
+<p align="center">Windows 11, about 6 MB. <a href="https://github.com/kanskiiii/Toolset/releases">All versions</a></p>
 
-**[Download the installer](https://github.com/kanskiiii/Toolset/releases/latest/download/Ultimate-Toolset-setup.exe)** or see [all versions](https://github.com/kanskiiii/Toolset/releases).
+Ultimate Toolset puts what usually takes many small programs into one: temperatures, power, your network, security, disk space and lights. There is no account, no tracking and no advertising.
 
-![A drive drawn as a 3D city, where bigger folders are bigger buildings](docs/pictures/city.jpg)
+![The overview: power, temperatures, load and drives at a glance](docs/pictures/overview.jpg)
 
-## What it does
+## A quick tour
+
+### Know your hardware
+
+Live temperatures, load, clocks and memory, with the real name and model of each part. **Power** estimates what the whole PC draws and, once you enter your price, what it costs.
+
+![The hardware page with each part of the PC](docs/pictures/hardware.jpg)
+
+### See what fills your drives
+
+**Disk space** scans a drive and shows it as blocks, a tree, a list or a 3D city, where bigger folders are bigger buildings. It can only look, never delete.
+
+![A drive drawn as a 3D city](docs/pictures/city.jpg)
+
+### Light it up
+
+**Lighting** gives the lights inside your PC colours and moving effects. They can start with Windows and keep going when the window is closed.
+
+![The lighting page with a spinning effect](docs/pictures/lighting.jpg)
+
+### Watch the world
+
+**OpenWorld** puts aircraft, ships, weather, earthquakes and satellite pictures on one map. Every layer is off until you turn it on.
+
+![The world map with recent earthquakes, storms and fires](docs/pictures/world.jpg)
+
+### And the rest
 
 | Section | What you get |
 |---|---|
-| Overview, Hardware, Power | Live temperatures, load, clocks and an estimate of what the PC draws and costs |
-| Devices, Traffic, World map | What is on your home network, which app uses the connection, and where it connects to |
-| Security | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
-| Disk space | What fills a drive, as blocks, a 3D city, a tree or a list. It can only look, never delete |
-| Lighting | Colours and moving effects for the lights inside the PC |
-| OpenWorld | Aircraft, ships, weather, earthquakes and satellite pictures on a map |
-| Diagnostics, Test bench, Reports | A health check, tests for keyboard, mouse, screen and sound, and reports as PDF, CSV, text or JSON |
+| **Devices** | What is on your home network |
+| **Traffic** | Which app uses the connection, and how much each day |
+| **World map** | Where your PC connects to |
+| **Security** | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
+| **Diagnostics** | A health check of heat, drives, crashes and updates |
+| **Test bench** | Tests for the keyboard, mouse, screen and sound |
+| **Reports** | What you choose, as PDF, CSV, text or JSON |
 
 There are eight themes, and you can make your own.
 
 ![Eight themes and one of your own](docs/pictures/themes.jpg)
-![The lighting page with a spinning effect](docs/pictures/lighting.jpg)
 
 ## Installing
 
@@ -37,7 +63,7 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 
 - Made for and tested on one Windows 11 PC. Other PCs may show less. Tell me in [Issues](https://github.com/kanskiiii/Toolset/issues).
 - **Graphics cards:** NVIDIA, AMD and Intel. Power is read on NVIDIA and AMD cards. AMD and Intel support is new and hasn't been tried on real cards yet.
-- **Lights:** Gigabyte boards with an ITE lighting controller are reached directly. Other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which hasn't been tried on real hardware yet.
+- **Lights:** Gigabyte boards with an ITE lighting controller are reached directly. So are newer ASRock boards with Polychrome RGB over USB, which is new and hasn't been tried on a real one yet. Other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which hasn't been tried on real hardware yet.
 - **Not available:** fan speeds, and motherboard and drive power. Windows offers no reading for them without a kernel driver, or at all.
 
 ## What the numbers mean

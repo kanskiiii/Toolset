@@ -97,6 +97,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: installer
@@ -105,7 +108,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $sum = (Get-FileHash Ultimate-Toolset-setup.exe -Algorithm SHA256).Hash.ToLower()
-          "Download **Ultimate-Toolset-setup.exe** below and run it. The README says what to expect.`n`nSHA-256: ``$sum``" | Out-File notes.md
+          $raw = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_REF_NAME/docs/pictures"
+          $file = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/Ultimate-Toolset-setup.exe"
+          # The release's commit says what changed.
+          $new = ((git log -1 --format=%b | Where-Object { $_ -notmatch "^Co-Authored-By" }) -join "`n").Trim()
+          "![Ultimate Toolset]($raw/banner.png)`n`n[<img src=""$raw/download.png"" alt=""Download for Windows"" width=""230"">]($file)`n`nAlready have it? Press **Update** in the app.`n`n## What is new`n`n$new`n`nSHA-256 of the installer: ``$sum``" | Out-File notes.md
           # The app reads this to find out about updates.
           @{ version = $env:GITHUB_REF_NAME.TrimStart('v'); sha256 = $sum } | ConvertTo-Json | Out-File update.json -Encoding utf8NoBOM
           gh release create $env:GITHUB_REF_NAME Ultimate-Toolset-setup.exe update.json --repo $env:GITHUB_REPOSITORY --title "Ultimate Toolset $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes.md --verify-tag

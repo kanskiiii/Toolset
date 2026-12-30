@@ -308,8 +308,8 @@ export function LightsPage({ cfg, save }: PageProps) {
         <details className="more mt-3" open={nothing || undefined}>
           <summary>A light is missing or doesn't react</summary>
           <div className="max-w-[72ch] space-y-2 pt-3 text-ink-2">
-            <p><b className="text-ink">Which PCs work.</b> Every maker does lighting in its own way. The app reaches Gigabyte motherboards by itself{status?.board ? ` (here: ${status.board})` : ""}, and any case light that supports Windows Dynamic Lighting.</p>
-            <p><b className="text-ink">Asus, MSI, ASRock, Corsair, NZXT and others.</b> Install the free program OpenRGB, open it and press Start Server in its SDK Server tab. Everything OpenRGB finds inside the PC then shows up here. The app talks to it on this PC only.{status?.openrgb ? " OpenRGB is connected." : ""}</p>
+            <p><b className="text-ink">Which PCs work.</b> Every maker does lighting in its own way. The app reaches Gigabyte motherboards and newer ASRock ones by itself{status?.board ? ` (here: ${status.board})` : ""}, and any case light that supports Windows Dynamic Lighting.</p>
+            <p><b className="text-ink">Asus, MSI, older ASRock, Corsair, NZXT and others.</b> Install the free program OpenRGB, open it and press Start Server in its SDK Server tab. Everything OpenRGB finds inside the PC then shows up here. The app talks to it on this PC only.{status?.openrgb ? " OpenRGB is connected." : ""}</p>
             <p><b className="text-ink">Fans with a hub or a case button.</b> Hold the button for about five seconds. On many cases that hands the lights to the motherboard, as long as the hub has a cable to its 3-pin lighting header.</p>
             <p><b className="text-ink">Before you plug anything in.</b> Turn the PC off at the wall. A 3-pin 5 V plug goes only into a 3-pin header. The 4-pin one has 12 V, which would destroy those lights.</p>
           </div>

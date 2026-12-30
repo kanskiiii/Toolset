@@ -1,7 +1,8 @@
 //! Finds the PC's lights and keeps them doing what the user chose.
 //!
-//! Three ways to reach them: the lighting controller on Gigabyte boards, Windows Dynamic Lighting, and OpenRGB if the
+//! Three ways to reach them: the lighting controller on Gigabyte and ASRock boards, Windows Dynamic Lighting, and OpenRGB if the
 //! user runs it. Keyboards, mice and other things on the desk are left alone.
+use crate::asrock_lights::{Asrock, Zone};
 use crate::board_lights::{self, Board, Port, STRIP, built_in};
 pub use crate::effects::rgb;
 use crate::effects::{Effect, Light, Pc, Rgb, render};
@@ -92,8 +93,20 @@ pub struct Status {
 
 enum Way {
     Board(Port),
+    Asrock(Zone),
     Windows(LampArray),
     OpenRgb(usize),
+}
+
+impl Way {
+    /// Whether the light goes on without the app.
+    fn alone(&self, l: &Light) -> bool {
+        match self {
+            Way::Board(_) => built_in(l),
+            Way::Asrock(zone) => zone.built_in(l),
+            _ => false,
+        }
+    }
 }
 
 #[derive(PartialEq)]
@@ -113,6 +126,7 @@ struct Device {
 #[derive(Default)]
 struct Rig {
     board: Option<Board>,
+    asrock: Option<Asrock>,
     openrgb: Option<OpenRgb>,
     devices: Vec<Device>,
 }
@@ -130,6 +144,15 @@ impl Rig {
             }
             self.board = Some(board);
         }
+        if self.asrock.is_none()
+            && let Some(board) = Asrock::open()
+        {
+            for &zone in &board.zones {
+                let (name, about) = zone.name();
+                self.add(zone.id(), name, about, 1, "board", Way::Asrock(zone));
+            }
+            self.asrock = Some(board);
+        }
         for (id, name, array) in windows_lights().unwrap_or_default() {
             let id = format!("windows:{id}");
             if self.devices.iter().all(|d| d.found.id != id) {
@@ -143,7 +166,7 @@ impl Rig {
             for i in 0..line.devices.len() {
                 let d = &line.devices[i];
                 // Two programs on one controller would fight over it.
-                if d.leds == 0 || d.on_the_desk() || (d.is_board() && self.board.is_some()) {
+                if d.leds == 0 || d.on_the_desk() || (d.is_board() && (self.board.is_some() || self.asrock.is_some())) {
                     continue;
                 }
                 let (name, lights) = (d.name.clone(), d.leds);
@@ -182,7 +205,7 @@ impl Rig {
                 }
             }
             let next = match d.way {
-                Way::Board(_) if built_in(light) => Shown::Own(light.clone()),
+                _ if d.way.alone(light) => Shown::Own(light.clone()),
                 _ => Shown::Colors(render(light, d.found.lights, secs, pc)),
             };
             if d.shown.as_ref() == Some(&next) {
@@ -194,6 +217,13 @@ impl Rig {
                     match next {
                         Shown::Own(l) => board.run(*port, l)?,
                         Shown::Colors(c) => board.show(*port, c)?,
+                    }
+                }
+                (Way::Asrock(zone), next) => {
+                    let board = self.asrock.as_mut().ok_or("The ASRock lighting controller is gone")?;
+                    match next {
+                        Shown::Own(l) => board.run(*zone, l)?,
+                        Shown::Colors(c) => board.show(*zone, c)?,
                     }
                 }
                 (Way::Windows(array), Shown::Colors(c)) => {
@@ -366,12 +396,12 @@ impl Engine {
             }
             lit = want.on;
             let used = || rig.devices.iter().map(|d| (d, want.of(&d.found.id)));
-            let busy = want.on && used().any(|(d, l)| l.moves() && !(matches!(d.way, Way::Board(_)) && built_in(l)));
+            let busy = want.on && used().any(|(d, l)| l.moves() && !d.way.alone(l));
             let pace = if !want.on || rig.devices.is_empty() {
                 None
             } else if retry.is_some() {
                 Some(3.0)
-            } else if used().any(|(d, l)| d.found.ready && l.moves() && !follows(l) && !(matches!(d.way, Way::Board(_)) && built_in(l))) {
+            } else if used().any(|(d, l)| d.found.ready && l.moves() && !follows(l) && !d.way.alone(l)) {
                 Some(1.0 / FPS)
             } else if used().any(|(d, l)| follows(l) || d.found.through == "windows") || rig.openrgb.is_some() {
                 Some(1.0)
@@ -386,7 +416,7 @@ impl Engine {
             o.status = Status {
                 looked,
                 devices: rig.devices.iter().map(|d| d.found.clone()).collect(),
-                board: rig.board.as_ref().map(Board::name),
+                board: rig.board.as_ref().map(Board::name).or_else(|| rig.asrock.as_ref().map(|_| "ASRock Polychrome".into())),
                 openrgb: rig.openrgb.is_some(),
                 problem,
             };

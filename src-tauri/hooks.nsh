@@ -1,3 +1,5 @@
+!include "${TAURIDIR}\installer\pages.nsh"
+
 ; Core Temp's licence doesn't allow copies of it inside other installers, so Windows' own package manager
 ; fetches it from its author and checks it.
 !macro CORE_TEMP_FOLDER

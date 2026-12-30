@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Ultimate Toolset",
   "mainBinaryName": "Ultimate Toolset",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "com.kanski.toolset",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -35,8 +35,9 @@
     "active": true,
     "targets": ["nsis"],
     "useLocalToolsDir": true,
+    "copyright": "Free and open source. github.com/kanskiiii/Toolset",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
     "resources": { "../LICENSE": "LICENSE.txt", "../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt" },
-    "windows": { "nsis": { "installMode": "perMachine", "installerHooks": "hooks.nsh" } }
+    "windows": { "nsis": { "installMode": "perMachine", "installerIcon": "icons/icon.ico", "uninstallerIcon": "icons/icon.ico", "installerHooks": "hooks.nsh" } }
   }
 }
