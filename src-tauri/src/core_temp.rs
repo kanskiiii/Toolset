@@ -11,9 +11,9 @@ use windows::Win32::System::Threading::{
     CreateProcessW, OpenProcess, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, STARTF_USESHOWWINDOW, STARTUPINFOW,
     TerminateProcess, WaitForSingleObject,
 };
-use windows::Win32::UI::Shell::{NIF_GUID, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW};
+use windows::Win32::UI::Shell::{IsUserAnAdmin, NIF_GUID, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GetWindow, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SW_HIDE, ShowWindow, WM_CLOSE,
+    EnumWindows, FindWindowW, GetClassNameW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SW_HIDE, ShowWindow, WM_CLOSE,
 };
 use windows::core::{BOOL, GUID, PCWSTR, w};
 use winreg::RegKey;
@@ -105,6 +105,13 @@ impl Companion {
             return Ok(());
         }
         let exe = installed().ok_or("Core Temp isn't installed. It is free from alcpu.com")?;
+        if !unsafe { IsUserAnAdmin() }.as_bool() {
+            return Err("Core Temp needs administrator rights".into());
+        }
+        clear_stuck(&exe);
+        if hottest().is_some() {
+            return Ok(());
+        }
         let pid = launch(&exe)?;
         *ours = Some(pid);
         thread::spawn(move || keep_hidden(pid));
@@ -113,26 +120,51 @@ impl Companion {
 
     /// Asks it to close, so it can put its driver away. Ends it if it doesn't.
     pub fn stop(&self) {
-        let Some(pid) = self.0.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
-        unsafe {
-            let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid) else { return };
-            // An open message box has to go before the program itself can.
-            let mut ended = false;
-            for _ in 0..8 {
-                for (window, _) in windows_of(pid) {
-                    let _ = PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0));
-                }
-                ended = WaitForSingleObject(process, 300) == WAIT_OBJECT_0;
-                if ended {
-                    break;
-                }
-            }
-            if !ended {
-                let _ = TerminateProcess(process, 0);
-                WaitForSingleObject(process, 1000);
-            }
-            let _ = CloseHandle(process);
+        if let Some(pid) = self.0.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            close(pid);
         }
+    }
+}
+
+fn close(pid: u32) {
+    unsafe {
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid) else { return };
+        // An open message box has to go before the program itself can.
+        let mut ended = false;
+        for _ in 0..8 {
+            for (window, _) in windows_of(pid) {
+                let _ = PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0));
+            }
+            ended = WaitForSingleObject(process, 300) == WAIT_OBJECT_0;
+            if ended {
+                break;
+            }
+        }
+        if !ended {
+            let _ = TerminateProcess(process, 0);
+            WaitForSingleObject(process, 1000);
+        }
+        let _ = CloseHandle(process);
+    }
+}
+
+const MAIN_WINDOW: PCWSTR = w!("CORETEMP");
+
+/// Only one Core Temp can run, so a hidden one that gives no readings would keep a working one from starting.
+/// It gets time to begin first. One whose window can be seen belongs to the user and stays.
+fn clear_stuck(exe: &Path) {
+    let begun = Instant::now();
+    while hottest().is_none() {
+        let mut pid = 0;
+        let Ok(window) = (unsafe { FindWindowW(MAIN_WINDOW, None) }) else { return };
+        unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
+        if unsafe { IsWindowVisible(window) }.as_bool() || !crate::net::process_path(pid).is_some_and(|p| p.eq_ignore_ascii_case(&exe.to_string_lossy())) {
+            return;
+        }
+        if begun.elapsed() > Duration::from_secs(5) {
+            return close(pid);
+        }
+        sleep(Duration::from_millis(200));
     }
 }
 
@@ -159,12 +191,12 @@ fn launch(exe: &Path) -> Result<u32, String> {
     Ok(made.dwProcessId)
 }
 
-/// It shows its window by itself while starting, so that is hidden again. Questions it asks stay visible.
+/// It shows its window by itself while starting, so that is hidden again. Its questions and errors stay visible.
 fn keep_hidden(pid: u32) {
     let (begun, mut ready, mut turn) = (Instant::now(), None, 0);
     while begun.elapsed() < Duration::from_secs(30) && ready.is_none_or(|t: Instant| t.elapsed() < Duration::from_secs(4)) {
         for (window, visible) in windows_of(pid) {
-            if visible && unsafe { GetWindow(window, GW_OWNER) }.is_err() {
+            if visible && is_main(window) {
                 let _ = unsafe { ShowWindow(window, SW_HIDE) };
             }
         }
@@ -182,6 +214,12 @@ fn keep_hidden(pid: u32) {
         clear_tray();
         sleep(Duration::from_secs(5));
     }
+}
+
+fn is_main(window: HWND) -> bool {
+    let mut name = [0; 16];
+    let n = unsafe { GetClassNameW(window, &mut name) } as usize;
+    name[..n] == *unsafe { MAIN_WINDOW.as_wide() }
 }
 
 /// Takes its numbers away from beside the clock, one for each core. Windows remembers the id of every icon it has shown.
@@ -276,6 +314,22 @@ mod tests {
         let d: [u8; SIZE] = shared(w!("Global\\CoreTempMappingObject")).or_else(|| shared(w!("CoreTempMappingObject"))).expect("Core Temp is not running");
         println!("power {:?}", watts());
         println!("{} | {} cores | hottest {:?}", String::from_utf8_lossy(&d[2584..2684]).trim_matches('\0'), d[CORES], parse(&d));
+    }
+
+    /// Needs Core Temp closed, and no administrator rights: without them its driver fails and it gets stuck on that message.
+    #[test]
+    #[ignore = "needs Core Temp installed"]
+    fn a_stuck_copy_is_closed_and_its_error_can_be_seen() {
+        assert!(!unsafe { IsUserAnAdmin() }.as_bool() && hottest().is_none());
+        assert!(Companion::default().start().is_err(), "it must not start without administrator rights");
+        unsafe { std::env::set_var("__COMPAT_LAYER", "RunAsInvoker") };
+        let exe = installed().unwrap();
+        let pid = launch(&exe).unwrap();
+        thread::spawn(move || keep_hidden(pid));
+        sleep(Duration::from_secs(4));
+        let seen: Vec<bool> = windows_of(pid).iter().filter(|w| w.1).map(|w| is_main(w.0)).collect();
+        clear_stuck(&exe);
+        assert_eq!((seen, running(pid)), (vec![false], false));
     }
 
     /// Needs administrator rights and Core Temp closed. Writes what it saw beside the log given in TOOLSET_LOG.

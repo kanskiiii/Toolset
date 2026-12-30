@@ -14,12 +14,13 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 ![The overview: power, temperatures, load and drives at a glance](docs/pictures/overview.jpg)
 
-## What is new in 0.5.0
+## What is new in 0.5
 
 - **Tabs on the left or on the right**, together with the window buttons. Choose in Settings, Appearance.
 - **Test each light**, with help on the page when lights don't react.
 - **Brightness rises gently** instead of jumping, and a single light stays steady while the fans spin.
 - **Less work for your PC** on the world map and on Lighting.
+- **Core Temp starts again** if it got stuck, so the CPU temperature comes back (0.5.1).
 
 Everything that changed, version by version, is in the [changelog](CHANGELOG.md).
 

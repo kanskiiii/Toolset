@@ -1,5 +1,11 @@
 # What is new
 
+## 0.5.1
+
+**Fixed**
+- **The CPU temperature could stay missing** when a hidden Core Temp got stuck. The app now closes the stuck one and starts it again
+- When Core Temp can't start, its error message is shown instead of hidden
+
 ## 0.5.0
 
 **New**

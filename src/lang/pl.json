@@ -275,6 +275,7 @@
  "Core Temp didn't start: {0}": "Core Temp się nie uruchomił: {0}",
  "Core Temp isn't giving a reading, so this can't be checked.": "Core Temp nie podaje odczytu, więc nie można tego sprawdzić.",
  "Core Temp isn't installed. It is free from alcpu.com": "Core Temp nie jest zainstalowany. Jest darmowy na alcpu.com",
+ "Core Temp needs administrator rights": "Core Temp potrzebuje uprawnień administratora",
  "Core and memory clock": "Taktowanie rdzenia i pamięci",
  "Cores and threads": "Rdzenie i wątki",
  "Cost": "Koszt",
