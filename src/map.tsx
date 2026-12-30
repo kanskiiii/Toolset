@@ -10,6 +10,7 @@ import atlas from "world-atlas/countries-50m.json";
 import { api, bytes, daysAgo, today, usePolled, when, type Link, type LinkKind, type Place } from "./api";
 import type { PageProps } from "./pages";
 import { AppMark, Fact, Meter, Pane, Rolling, Segments, useIdle } from "./ui";
+import { locale } from "./lang";
 
 const W = 1000, H = 480;
 export const topology = atlas as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
@@ -366,7 +367,7 @@ export function MapPage({ cfg, save }: PageProps) {
           <Segments label="Map period" options={PERIODS} value={days} onChange={(d) => { setDays(d); setPicked(null); }} />
           <Segments label="Kind of connection" options={KINDS} value={kind} onChange={setKind} />
           <select className="field" style={{ width: "auto", maxWidth: 230 }} aria-label="App" value={app} onChange={(e) => setApp(e.target.value)}>
-            <option value="">All apps</option>{(app && !apps.includes(app) ? [app, ...apps] : apps).map((a) => <option key={a}>{a}</option>)}
+            <option value="">All apps</option>{(app && !apps.includes(app) ? [app, ...apps] : apps).map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
         </div>
         {error && <p className="mb-3">The connections could not be read: {error}</p>}
@@ -408,7 +409,7 @@ export function MapPage({ cfg, save }: PageProps) {
 
       <Pane title={live ? "Servers connected now" : "Servers contacted"} side={<span className="text-[13px] text-ink-3">{shown.length}{data?.left_out ? ` of ${shown.length + data.left_out}, the biggest first` : ""}</span>}>
         <table className="selectable w-full">
-          <thead className="text-left text-[13px] text-ink-3"><tr><th className="pb-2 font-normal">Place, estimated</th><th className="pb-2 font-normal">Server</th><th className="pb-2 font-normal">App</th><th className="pb-2 font-normal">Kind</th><th className="w-20 pb-2 text-right font-normal">Down</th><th className="w-20 pb-2 text-right font-normal">Up</th></tr></thead>
+          <thead className="text-left text-[13px] text-ink-3"><tr><th className="pb-2 font-normal">Place, estimated</th><th className="pb-2 font-normal">Server</th><th className="pb-2 font-normal">App</th><th className="pb-2 font-normal">Kind</th><th className="w-20 pb-2 text-right font-normal">Received</th><th className="w-20 pb-2 text-right font-normal">Sent</th></tr></thead>
           <tbody>
             {rows.slice(0, all ? 300 : 12).map((l) => (
               <tr key={`${l.name} ${l.path} ${l.ip} ${l.kind}`} className="row border-t border-edge align-top">
@@ -421,7 +422,7 @@ export function MapPage({ cfg, save }: PageProps) {
           </tbody>
         </table>
         {rows.length > 12 && <button className="button press mt-4" onClick={() => setAll(!all)}>{all ? "Show the first 12" : `Show ${rows.length > 300 ? "the first 300" : `all ${rows.length}`}`}</button>}
-        <p className="mt-4 max-w-[95ch] text-[13px] text-ink-3">Places are estimates for a network, not for a person or an exact server, and a VPN hides the real path. Names come from what Windows last looked up. {live && data ? `${data.local} connections stay inside your home network and aren't on the map. ` : ""}IP Geolocation by DB-IP (db-ip.com){data?.data.made ? `, made ${new Date(data.data.made).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}` : ""}.</p>
+        <p className="mt-4 max-w-[95ch] text-[13px] text-ink-3">Places are estimates for a network, not for a person or an exact server, and a VPN hides the real path. Names come from what Windows last looked up. {live && data ? `${data.local} connections stay inside your home network and aren't on the map. ` : ""}IP Geolocation by DB-IP (db-ip.com){data?.data.made ? `, made ${new Date(data.data.made).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" })}` : ""}.</p>
       </Pane>
     </>
   );

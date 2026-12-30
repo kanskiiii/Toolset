@@ -1,11 +1,12 @@
 import type { Block } from "./api";
+import { fixed, locale } from "./lang";
 
 /** In the order the program counts them. Bright, because the names on them are nearly black. */
 export const KINDS: [string, string][] = [["Videos", "#ff6fa8"], ["Pictures", "#ffb938"], ["Music", "#4fdc8c"], ["Game files", "#a98bff"], ["Programs and system", "#5aa9ff"], ["Archives and disks", "#ff8450"], ["Documents", "#3fd2dc"], ["Code and building", "#c3dd4a"], ["App data", "#e29bf5"], ["Everything else", "#a7afc4"]];
 export const PLAIN = KINDS.at(-1)![1];
-export const count = (n: number) => n.toLocaleString();
+export const count = (n: number) => n.toLocaleString(locale());
 export const files = (n: number) => `${count(n)} ${n === 1 ? "file" : "files"}`;
-export const share = (part: number, whole: number) => { const p = whole ? (part / whole) * 100 : 0; return p > 0 && p < 0.1 ? "under 0.1%" : `${p.toFixed(p < 10 ? 1 : 0)}%`; };
+export const share = (part: number, whole: number) => { const p = whole ? (part / whole) * 100 : 0; return p > 0 && p < 0.1 ? "under 0.1%" : `${fixed(p, p < 10 ? 1 : 0)}%`; };
 /** The same rule as in the program, so the colours match its list of endings. */
 export const ending = (name: string) => { const at = name.lastIndexOf("."), e = name.slice(at + 1); return at > 0 && /^\w{1,10}$/.test(e) ? e.toLowerCase() : ""; };
 

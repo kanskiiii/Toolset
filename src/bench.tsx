@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import type { PageProps } from "./pages";
 import { Pane, Panel, Slider, Tabs, useIdle } from "./ui";
+import { fixed } from "./lang";
 
 /** Nobody releases and presses again this fast on purpose, so it is a worn switch that bounces. */
 const BOUNCE_MS = 40;
@@ -79,7 +80,7 @@ function KeyboardTest() {
       <div ref={board} tabIndex={0} role="application" aria-label="Keyboard test. Press keys to test them, Escape twice to leave." className="board" data-on={on} style={{ aspectRatio: `${WIDE} / ${TALL}` }}
         onFocus={() => setOn(true)} onBlur={() => { setOn(false); setK((k) => ({ ...k, down: new Set(), last: "" })); }} onKeyDown={press} onKeyUp={release}>
         {KEYS.map((key) => (
-          <span key={key.code} className="cap" data-down={k.down.has(key.code)} data-seen={k.seen.has(key.code)} data-bad={k.bounced.has(key.code)} style={{ left: `${(key.x / WIDE) * 100}%`, top: `${(key.y / TALL) * 100}%`, width: `${(key.w / WIDE) * 100}%`, height: `${(key.h / TALL) * 100}%`, "--tone": across(key.x / WIDE) } as CSSProperties}><i>{key.name}</i></span>
+          <span key={key.code} className="cap" data-down={k.down.has(key.code)} data-seen={k.seen.has(key.code)} data-bad={k.bounced.has(key.code)} style={{ left: `${(key.x / WIDE) * 100}%`, top: `${(key.y / TALL) * 100}%`, width: `${(key.w / WIDE) * 100}%`, height: `${(key.h / TALL) * 100}%`, "--tone": across(key.x / WIDE) } as CSSProperties}><i translate="no">{key.name}</i></span>
         ))}
         {!on && <span className="board-hint">{done ? "Paused. Click here to go on." : "Click here, then press your keys"}</span>}
       </div>
@@ -257,7 +258,7 @@ function ScreenTest() {
 
 // ── Sound ─────────────────────────────────────────────────────────────────────
 
-const pitch = (hz: number) => (hz < 1000 ? `${Math.round(hz)} Hz` : `${(hz / 1000).toFixed(1)} kHz`);
+const pitch = (hz: number) => (hz < 1000 ? `${Math.round(hz)} Hz` : `${fixed(hz / 1000, 1)} kHz`);
 const SWEEP = 22;
 function Speakers() {
   const ctx = useRef<AudioContext>(null), tone = useRef<{ osc: OscillatorNode; gain: GainNode; started: number }>(null);

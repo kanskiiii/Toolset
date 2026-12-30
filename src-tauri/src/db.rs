@@ -101,9 +101,9 @@ pub struct Device {
     pub name: Option<String>,
     pub first_seen: i64,
     pub last_seen: i64,
-    /// Answered the latest scan, or was seen by Windows since.
+    /// Seen in the five minutes before the latest scan, or since. A sleeping phone doesn't answer every time.
     pub here: bool,
-    /// First seen after the scan before the latest one.
+    /// First seen in the day before the latest scan. The first scan ever has nothing to compare with.
     pub new: bool,
 }
 
@@ -432,6 +432,8 @@ impl Db {
         let replace: bool = scan || !tx.query_row("SELECT EXISTS (SELECT 1 FROM scans)", [], |r| r.get(0))?;
         if scan {
             tx.execute("INSERT OR REPLACE INTO scans VALUES (?1)", [now])?;
+            // Only the first and the latest are ever needed.
+            tx.execute("DELETE FROM scans WHERE ts <> (SELECT min(ts) FROM scans) AND ts <> ?1", [now])?;
         }
         for f in found {
             let ips = f.ips.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(" ");
@@ -447,12 +449,8 @@ impl Db {
 
     /// All devices ever seen, and when the latest scan was.
     pub fn devices(&self) -> Result<(Vec<Device>, Option<i64>)> {
-        let scans: Vec<i64> = self
-            .0
-            .prepare("SELECT ts FROM scans ORDER BY ts DESC LIMIT 2")?
-            .query_map([], |r| r.get(0))?
-            .collect::<Result<_>>()?;
-        let (latest, before) = (scans.first().copied(), scans.get(1).copied());
+        const MINUTE: i64 = 60_000;
+        let (first, latest): (Option<i64>, Option<i64>) = self.0.query_row("SELECT min(ts), max(ts) FROM scans", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
         let devices = self
             .0
             .prepare("SELECT mac, ips, name, first_seen, last_seen FROM devices ORDER BY first_seen")?
@@ -464,8 +462,8 @@ impl Db {
                     name: r.get(2)?,
                     first_seen,
                     last_seen,
-                    here: latest.is_none_or(|t| last_seen >= t),
-                    new: before.is_some_and(|t| first_seen > t),
+                    here: latest.is_none_or(|t| last_seen >= t - 5 * MINUTE),
+                    new: first.zip(latest).is_some_and(|(first, latest)| first_seen > first && first_seen > latest - 1440 * MINUTE),
                 })
             })?
             .collect::<Result<_>>()?;
@@ -637,22 +635,31 @@ mod tests {
 
     #[test]
     fn devices_are_new_here_or_gone() {
+        const MIN: i64 = 60_000;
         let mut d = db();
         let dev = |n: u8, name: Option<&str>| Found { mac: [0, 0, 0, 0, 0, n], ips: vec!["192.168.1.2".parse().unwrap()], name: name.map(Into::into) };
-        d.save_devices(&[dev(1, None)], 50, false).unwrap();
+        d.save_devices(&[dev(1, None)], 50 * MIN, false).unwrap();
         assert!(d.devices().unwrap().0[0].here, "before any scan, what Windows knows is here");
-        d.save_devices(&[dev(1, Some("tv")), dev(2, None)], 100, true).unwrap();
+        d.save_devices(&[dev(1, Some("tv")), dev(2, None)], 100 * MIN, true).unwrap();
         assert!(d.devices().unwrap().0.iter().all(|x| !x.new), "the first scan has nothing to compare with");
-        d.save_devices(&[dev(1, None), dev(3, None)], 200, true).unwrap();
+        d.save_devices(&[dev(1, None), dev(3, None)], 200 * MIN, true).unwrap();
         let (list, latest) = d.devices().unwrap();
-        assert_eq!(latest, Some(200));
+        assert_eq!(latest, Some(200 * MIN));
         assert_eq!(list.iter().map(|x| (x.here, x.new)).collect::<Vec<_>>(), [(true, false), (false, false), (true, true)]);
         assert_eq!(list[0].name.as_deref(), Some("tv"));
-        d.save_devices(&[dev(2, None)], 250, false).unwrap();
+        d.save_devices(&[dev(2, None)], 250 * MIN, false).unwrap();
         assert!(d.devices().unwrap().0[1].here, "seen again without a scan");
         let partial = Found { ips: vec!["fe80::1".parse().unwrap()], ..dev(1, None) };
-        d.save_devices(&[partial], 260, false).unwrap();
+        d.save_devices(&[partial], 260 * MIN, false).unwrap();
         assert_eq!(d.devices().unwrap().0[0].ips, ["192.168.1.2"], "the scanned address is kept between scans");
+        d.save_devices(&[dev(1, None)], 262 * MIN, true).unwrap();
+        assert!(!d.devices().unwrap().0[1].here, "last seen twelve minutes before");
+        d.save_devices(&[dev(3, None)], 264 * MIN, true).unwrap();
+        let list = d.devices().unwrap().0;
+        assert!(list[0].here, "one missed scan is not enough to be gone");
+        assert!(list[2].new, "still new after more scans on the same day");
+        d.save_devices(&[dev(3, None)], (200 + 1441) * MIN, true).unwrap();
+        assert!(!d.devices().unwrap().0[2].new, "not new a day later");
     }
 
     #[test]

@@ -46,6 +46,8 @@ jobs:
         run: |
           npm ci
           if ($LASTEXITCODE) { exit 1 }
+          node scripts/lang.mjs
+          if ($LASTEXITCODE) { exit 1 }
           rustup update stable --no-self-update
           rustup default stable
       - name: Installer
@@ -112,7 +114,7 @@ jobs:
           $file = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/Ultimate-Toolset-setup.exe"
           # The release's commit says what changed.
           $new = ((git log -1 --format=%b | Where-Object { $_ -notmatch "^Co-Authored-By" }) -join "`n").Trim()
-          "![Ultimate Toolset]($raw/banner.png)`n`n[<img src=""$raw/download.png"" alt=""Download for Windows"" width=""230"">]($file)`n`nAlready have it? Press **Update** in the app.`n`n## What is new`n`n$new`n`nSHA-256 of the installer: ``$sum``" | Out-File notes.md
+          "![Ultimate Toolset]($raw/banner.png)`n`n[<img src=""$raw/download.png"" alt=""Download for Windows"" width=""460"">]($file)`n`nAlready have it? Press **Update** in the app.`n`n> [!NOTE]`n> Windows may warn you, because the installer isn't signed. GitHub built it from the code on this page, and its SHA-256 is ``$sum``. [More about that](https://github.com/$env:GITHUB_REPOSITORY#readme)`n`n## What is new`n`n$new" | Out-File notes.md
           # The app reads this to find out about updates.
           @{ version = $env:GITHUB_REF_NAME.TrimStart('v'); sha256 = $sum } | ConvertTo-Json | Out-File update.json -Encoding utf8NoBOM
           gh release create $env:GITHUB_REF_NAME Ultimate-Toolset-setup.exe update.json --repo $env:GITHUB_REPOSITORY --title "Ultimate Toolset $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes.md --verify-tag

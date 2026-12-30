@@ -5,9 +5,10 @@ import { KINDS, PLAIN, calm, count, ending, files, lay, rgb, share, type Cell, t
 import { City, type Hit } from "./city";
 import type { PageProps } from "./pages";
 import { Pane, Ring } from "./ui";
+import { fixed, t } from "./lang";
 
 type ViewId = "blocks" | "city" | "tree" | "list" | "biggest";
-const VIEWS: { id: ViewId; name: string; icon: LucideIcon }[] = [{ id: "blocks", name: "Blocks", icon: LayoutGrid }, { id: "city", name: "3D city", icon: Building2 }, { id: "tree", name: "Tree", icon: FolderTree }, { id: "list", name: "List", icon: ListIcon }, { id: "biggest", name: "Biggest files", icon: Trophy }];
+const VIEWS: { id: ViewId; name: string; icon: LucideIcon }[] = [{ id: "blocks", name: "Block map", icon: LayoutGrid }, { id: "city", name: "3D city", icon: Building2 }, { id: "tree", name: "Tree", icon: FolderTree }, { id: "list", name: "List", icon: ListIcon }, { id: "biggest", name: "Biggest files", icon: Trophy }];
 
 const mix = (hex: string, to: number, by: number) => `rgb(${rgb(hex).map((c) => Math.round(c * (1 - by) + to * by)).join(" ")})`;
 const made = new Map<string, { light: string; base: string; dark: string }>();
@@ -30,24 +31,24 @@ function drawBlocks(g: CanvasRenderingContext2D, cells: Cell[], look: Look) {
       g.beginPath(); g.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, Math.min(7, w / 8, h / 8)); g.fill();
       if (head) {
         g.font = `400 12.5px ${FONT}`;
-        const size = bytes(b.size), side = w > 160 ? g.measureText(size).width + 10 : 0;
+        const size = t(bytes(b.size)), side = w > 160 ? g.measureText(size).width + 10 : 0;
         if (side) { g.fillStyle = "#c9cfe6"; g.fillText(size, x + w - side + 1, y + head / 2 + 1); }
         g.font = `600 13px ${FONT}`; g.fillStyle = "#fff"; g.fillText(fit(g, name, w - 16 - side), x + 8, y + head / 2 + 1);
       }
       continue;
     }
-    const s = shade(look.tint(b)), gap = Math.min(1, w / 8, h / 8), [l, t, wide, high] = [x + gap, y + gap, w - gap * 2, h - gap * 2];
+    const s = shade(look.tint(b)), gap = Math.min(1, w / 8, h / 8), [l, top, wide, high] = [x + gap, y + gap, w - gap * 2, h - gap * 2];
     g.globalAlpha = !look.on || look.on(b) ? 1 : 0.13;
-    if (w < 9 || h < 9) { g.fillStyle = s.base; g.fillRect(l, t, wide, high); continue; }
-    const shine = g.createLinearGradient(0, t, 0, t + high);
+    if (w < 9 || h < 9) { g.fillStyle = s.base; g.fillRect(l, top, wide, high); continue; }
+    const shine = g.createLinearGradient(0, top, 0, top + high);
     shine.addColorStop(0, s.light); shine.addColorStop(Math.min(0.5, 26 / high), s.base); shine.addColorStop(1, s.dark);
     g.fillStyle = shine;
-    g.beginPath(); g.roundRect(l, t, wide, high, Math.min(6, w / 5, h / 5)); g.fill();
+    g.beginPath(); g.roundRect(l, top, wide, high, Math.min(6, w / 5, h / 5)); g.fill();
     if (w > 62 && h > 26) {
       const line = w > 190 && h > 84 ? 17 : 13, two = h > line * 3;
       g.fillStyle = DARK;
-      g.font = `650 ${line}px ${FONT}`; const title = fit(g, name, w - 16); g.fillText(title, x + 8, two ? y + 7 + line / 2 + 1 : y + h / 2 + 0.5);
-      if (two && title) { g.font = `450 ${line - 1}px ${FONT}`; g.fillText(fit(g, bytes(b.size), w - 16), x + 8, y + 7 + line * 1.85); }
+      g.font = `650 ${line}px ${FONT}`; const title = fit(g, b.what === "small" ? t(name) : name, w - 16); g.fillText(title, x + 8, two ? y + 7 + line / 2 + 1 : y + h / 2 + 0.5);
+      if (two && title) { g.font = `450 ${line - 1}px ${FONT}`; g.fillText(fit(g, t(bytes(b.size)), w - 16), x + 8, y + 7 + line * 1.85); }
     }
   }
   g.globalAlpha = 1;
@@ -59,7 +60,7 @@ function Tip({ hit, space, room }: { hit: Hit; space: Space; room: [number, numb
   const { b, trail } = hit.cell;
   return (
     <div className="tip" style={{ left: Math.max(6, Math.min(hit.x + 16, room[0] - 350)), ...(hit.y > room[1] - 170 ? { bottom: room[1] - hit.y + 12 } : { top: hit.y + 18 }) }}>
-      <b className="block wrap-anywhere text-[15px]">{b.name}</b>
+      <b translate={b.what === "small" ? undefined : "no"} className="block wrap-anywhere text-[15px]">{b.name}</b>
       {trail && <span className="block wrap-anywhere text-ink-2">In {trail.replace(/ › $/, "")}</span>}
       <span className="block tabular-nums"><b>{bytes(b.size)}</b>, {share(b.size, space.root.size)} of this view{b.what !== "file" && `, ${files(b.files)}`}</span>
       {b.length > b.size * 1.05 + 1e6 && <span className="block text-ink-2">{bytes(b.length)} long, but it takes less space here</span>}
@@ -189,8 +190,8 @@ function Rows({ blocks, whole, enter, copy, show }: Does & { blocks: Block[] | n
       {blocks.map((b, i) => (
         <li key={`${b.what}${b.dir}.${b.file}`} style={{ "--tone": byKind(b), "--part": b.size / most, "--n": Math.min(i, 14) } as CSSProperties}>
           <button className="line" disabled={b.what === "small"} title={b.what === "file" ? "Copy the path" : undefined} onClick={() => (b.what === "file" ? copy(b) : enter(b.dir))}>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{b.name}</span><span className="block truncate text-[13px] text-ink-2">{about(b)}</span><Care b={b} /></span>
-            <span className="part" aria-hidden><i /></span>
+            <span className="min-w-0 flex-1"><span translate={b.what === "small" ? undefined : "no"} className="block truncate text-[15px] font-semibold">{b.name}</span><span className="block truncate text-[13px] text-ink-2">{about(b)}</span><Care b={b} /></span>
+            <span className="portion" aria-hidden><i /></span>
             <span className="w-[86px] whitespace-nowrap text-right tabular-nums"><b className="block text-[15px] font-semibold">{bytes(b.size)}</b><span className="text-[13px] text-ink-2">{share(b.size, whole)}</span></span>
             <ChevronRight size={17} className={b.what === "folder" ? "" : "invisible"} aria-hidden />
           </button>
@@ -237,9 +238,9 @@ function Tree({ space, enter, copy, show }: Does & { space: Space; enter: (dir: 
           <button className="twig" style={{ paddingLeft: 8 + depth * 20 }} disabled={b.what === "small"} aria-expanded={b.what === "folder" ? more : undefined} title={b.what === "file" ? "Copy the path" : b.name} onClick={() => (b.what === "folder" ? toggle(b.dir) : copy(b))}>
             <ChevronRight size={15} className={b.what === "folder" ? "" : "invisible"} aria-hidden />
             {b.what === "folder" ? <Folder size={16} fill="currentColor" className="ink" aria-hidden /> : <File size={16} className="ink" aria-hidden />}
-            <span className="truncate">{b.name}</span>{b.care !== "none" && <ShieldCheck size={14} className="careful" role="img" aria-label={b.care === "windows" ? "Part of Windows. Leave this alone." : "Belongs to a program. Uninstall it instead."} />}
+            <span translate={b.what === "small" ? undefined : "no"} className="truncate">{b.name}</span>{b.care !== "none" && <ShieldCheck size={14} className="careful" role="img" aria-label={b.care === "windows" ? "Part of Windows. Leave this alone." : "Belongs to a program. Uninstall it instead."} />}
           </button>
-          <span className="part" aria-hidden><i /></span>
+          <span className="portion" aria-hidden><i /></span>
           <span>{share(b.size, whole)}</span><b>{bytes(b.size)}</b><span className="extra">{bytes(b.length)}</span><span className="extra">{b.what === "file" ? "" : count(b.files)}</span>
           <span className="flex"><Tools b={b} copy={copy} show={show} /></span>
         </li>
@@ -335,7 +336,7 @@ export function SpacePage({ s, cfg }: PageProps) {
         <section className="pane p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <nav aria-label="Folder" className="crumbs">
-              {space.path.map(([id, name], i) => <span key={id}>{i > 0 && <ChevronRight size={14} aria-hidden />}{i === space.path.length - 1 ? <b aria-current="page">{name}</b> : <button className="press" onClick={() => enter(id)}>{name}</button>}</span>)}
+              {space.path.map(([id, name], i) => <span key={id}>{i > 0 && <ChevronRight size={14} aria-hidden />}{i === space.path.length - 1 ? <b translate="no" aria-current="page">{name}</b> : <button translate="no" className="press" onClick={() => enter(id)}>{name}</button>}</span>)}
               <button className="tool press" aria-label="Copy the path of this folder" title="Copy the path of this folder" onClick={() => copy({ dir: space.root.dir, file: null })}><Copy size={15} aria-hidden /></button>
             </nav>
             <div role="group" aria-label="View" className="views">{VIEWS.map((v) => <button key={v.id} className="press" aria-pressed={v.id === view} onClick={() => pick(v.id)}><v.icon size={15} aria-hidden />{v.name}</button>)}</div>
@@ -344,7 +345,7 @@ export function SpacePage({ s, cfg }: PageProps) {
             <span className="font-display text-[28px] font-semibold leading-none tabular-nums">{bytes(space.root.size)}</span>
             <span className="tabular-nums text-ink-2">in {files(space.root.files)}</span>
             {running ? <span className="ml-auto flex min-w-0 items-center gap-3"><span className="max-w-[44ch] truncate text-[13px] text-ink-2">{space.now}</span><button className="button press flex items-center gap-2" onClick={() => api.stopSpace().then(load)}><Square size={13} aria-hidden />Stop</button></span>
-              : <span className="ml-auto text-[13px] text-ink-2">{space.stopped ? "You stopped the scan, so this is only a part of the drive." : `Read ${count(space.files)} files in ${space.secs < 10 ? space.secs.toFixed(1) : Math.round(space.secs)} s`}</span>}
+              : <span className="ml-auto text-[13px] text-ink-2">{space.stopped ? "You stopped the scan, so this is only a part of the drive." : `Read ${count(space.files)} files in ${space.secs < 10 ? fixed(space.secs, 1) : Math.round(space.secs)} s`}</span>}
           </div>
           {running && <div className="scanning" role="progressbar" aria-label="Scan" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(99, Math.round((space.scanned / Math.max(1, space.used)) * 100))}><i style={{ width: `${Math.min(99, (space.scanned / Math.max(1, space.used)) * 100)}%` }} /></div>}
           <div key={view} className="swap">

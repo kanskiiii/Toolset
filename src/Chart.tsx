@@ -1,23 +1,27 @@
 import { Table2, ChartLine } from "lucide-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { MIN, type History, type Point } from "./api";
+import { locale, t } from "./lang";
 
 export interface Series { key: Exclude<keyof Point, "t">; name: string; color: string; wash?: boolean }
 
 const clock = (t: number, rangeMs: number) =>
-  new Date(t).toLocaleString(undefined, rangeMs > 1440 * MIN ? { day: "numeric", month: "short", hour: "2-digit" } : { hour: "2-digit", minute: "2-digit", ...(rangeMs <= 5 * MIN && { second: "2-digit" }) });
+  new Date(t).toLocaleString(locale(), rangeMs > 1440 * MIN ? { day: "numeric", month: "short", hour: "2-digit" } : { hour: "2-digit", minute: "2-digit", ...(rangeMs <= 5 * MIN && { second: "2-digit" }) });
 
-export function Chart({ history, rangeMs, end, series, format, height = 240, max, limit }: {
+type ChartProps = {
   history: History | null; rangeMs: number; end?: number; series: Series[]; format: (v: number | null) => string;
   height?: number; max?: number; limit?: { value: number; name: string };
-}) {
+};
+
+function Lines({ history, rangeMs, end, series, format, height = 240, max, limit }: ChartProps) {
   const [table, setTable] = useState(false);
-  // A stretch with no recording is left open instead of being joined by a line.
+  // A stretch with no recording is left open instead of being joined by a line. From before a restart there is only
+  // one reading every ten seconds.
   const data = useMemo(() => {
     const out: (Point | { t: number })[] = [];
     history?.points.forEach((p, i, all) => {
-      if (i && p.t - all[i - 1].t > history.bucket_ms * 2.5) out.push({ t: all[i - 1].t + 1 });
+      if (i && p.t - all[i - 1].t > Math.max(history.bucket_ms * 2.5, 25_000)) out.push({ t: all[i - 1].t + 1 });
       out.push(p);
     });
     return out;
@@ -67,7 +71,7 @@ export function Chart({ history, rangeMs, end, series, format, height = 240, max
           <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} accessibilityLayer>
             <CartesianGrid vertical={false} stroke="var(--edge)" />
             <XAxis dataKey="t" type="number" domain={[from, now]} allowDataOverflow tickFormatter={(t) => clock(t, shown)} tick={{ fill: "var(--ink-3)", fontSize: 12 }} axisLine={false} tickLine={false} tickCount={6} minTickGap={50} />
-            <YAxis width={62} domain={[0, max ?? "auto"]} tickFormatter={(v) => format(v)} tick={{ fill: "var(--ink-3)", fontSize: 12 }} axisLine={false} tickLine={false} tickCount={5} />
+            <YAxis width={62} domain={[0, max ?? "auto"]} tickFormatter={(v) => t(format(v))} tick={{ fill: "var(--ink-3)", fontSize: 12 }} axisLine={false} tickLine={false} tickCount={5} />
             <Tooltip
               isAnimationActive={false}
               cursor={{ stroke: "var(--ink-3)" }}
@@ -83,7 +87,7 @@ export function Chart({ history, rangeMs, end, series, format, height = 240, max
               }
             />
             {limit && top > limit.value * 0.6 && (
-              <ReferenceLine y={limit.value} stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: `${limit.name} ${format(limit.value)}`, position: "insideTopRight", fill: "var(--ink-2)", fontSize: 12 }} />
+              <ReferenceLine y={limit.value} stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: t(`${limit.name} ${format(limit.value)}`), position: "insideTopRight", fill: "var(--ink-2)", fontSize: 12 }} />
             )}
             {series.map((s) =>
               s.wash
@@ -96,3 +100,7 @@ export function Chart({ history, rangeMs, end, series, format, height = 240, max
     </div>
   );
 }
+
+/** The numbers around it change every second, its history less often. What it shows of that history stays the same. */
+export const Chart = memo(Lines, (a, b) =>
+  a.history === b.history && a.rangeMs === b.rangeMs && a.end === b.end && a.height === b.height && a.max === b.max && a.limit?.value === b.limit?.value && a.series.length === b.series.length);

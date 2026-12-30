@@ -160,7 +160,7 @@ pub struct Sensors {
     nvml: Option<Nvml>,
     /// Only looked for when NVIDIA's driver isn't there.
     card: Option<Card>,
-    drives: Vec<u32>,
+    pub drives: Vec<u32>,
     drive_health: Vec<DriveHealth>,
     apps: Vec<App>,
     slow_at: Option<Instant>,
@@ -181,7 +181,8 @@ const COUNTERS: [&str; 8] = [
 
 impl Sensors {
     /// `drives` are the physical drive numbers whose health log should be read.
-    pub fn new(drives: Vec<u32>) -> Result<Self, String> {
+    /// `drives` starts empty.
+    pub fn new() -> Result<Self, String> {
         let mut system = System::new().map_err(|e| e.to_string())?;
         system.refresh_cpu_usage();
         let nvml = Nvml::init().ok().filter(|n| n.device_count().is_ok_and(|n| n > 0));
@@ -191,7 +192,7 @@ impl Sensors {
             disks: Disks::new_with_refreshed_list().map_err(|e| e.to_string())?,
             card: if nvml.is_none() { Card::find() } else { None },
             nvml,
-            drives,
+            drives: vec![],
             drive_health: vec![],
             apps: vec![],
             slow_at: None,
@@ -361,7 +362,7 @@ mod tests {
     #[test]
     #[ignore = "reads this PC's real sensors"]
     fn live() {
-        let mut s = Sensors::new(vec![0, 1]).unwrap();
+        let mut s = Sensors { drives: vec![0, 1], ..Sensors::new().unwrap() };
         for _ in 0..3 {
             std::thread::sleep(std::time::Duration::from_secs(1));
             println!("{:#?}", s.sample());

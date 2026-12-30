@@ -696,7 +696,7 @@ fn new_devices(db: &Db) -> rusqlite::Result<Vec<Finding>> {
                 key: format!("device|{}", d.mac),
                 severity: Severity::Info,
                 title: format!("New on your network: {name}"),
-                why: "It wasn't there in the scan before the last one.".into(),
+                why: "It was first seen in the last day.".into(),
                 subject: name,
                 evidence: vec![format!("Hardware address {}", d.mac), format!("Address {}", d.ips.join(", "))],
                 next: "If it isn't yours or a guest's, change your Wi-Fi password.".into(),

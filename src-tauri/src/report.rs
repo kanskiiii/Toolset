@@ -274,19 +274,21 @@ fn decimal_mark() -> String {
 }
 
 impl Report {
-    pub fn text(&self) -> String {
+    /// `say` puts a text into the language of the page.
+    pub fn text(&self, say: &dyn Fn(&str) -> String) -> String {
         let mut out = format!(
-            "Ultimate Toolset report{}\r\nDays: {} to {}\r\nMade: {}\r\n",
-            self.computer.as_ref().map(|c| format!(" for {c}")).unwrap_or_default(), self.from, self.to, time(self.made).text
+            "{}{}\r\n{}: {} – {}\r\n{}: {}\r\n",
+            say("Ultimate Toolset report"), self.computer.as_ref().map(|c| format!(", {c}")).unwrap_or_default(), say("Days"), self.from, self.to, say("Made"), time(self.made).text
         );
         for s in &self.sections {
-            out += &format!("\r\n\r\n{}\r\n{}\r\n", s.title, "=".repeat(s.title.chars().count()));
-            out.extend(s.note.iter().map(|n| format!("{n}\r\n")));
+            let title = say(s.title);
+            out += &format!("\r\n\r\n{title}\r\n{}\r\n", "=".repeat(title.chars().count()));
+            out.extend(s.note.iter().map(|n| format!("{}\r\n", say(n))));
             for t in &s.tables {
                 out += "\r\n";
-                out.extend(t.title.iter().map(|n| format!("{n}\r\n")));
-                let head: Vec<String> = t.columns.iter().map(|c| c.to_string()).collect();
-                let rows: Vec<Vec<String>> = std::iter::once(head).filter(|h| !h.is_empty()).chain(t.rows.iter().map(|r| r.iter().map(|c| c.text.clone()).collect())).collect();
+                out.extend(t.title.iter().map(|n| format!("{}\r\n", say(n))));
+                let head: Vec<String> = t.columns.iter().map(|c| say(c)).collect();
+                let rows: Vec<Vec<String>> = std::iter::once(head).filter(|h| !h.is_empty()).chain(t.rows.iter().map(|r| r.iter().map(|c| say(&c.text)).collect())).collect();
                 let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
                 // One very long path must not push every other row aside.
                 let width: Vec<usize> = (0..columns).map(|i| rows.iter().filter_map(|r| r.get(i)).map(|c| c.chars().count()).max().unwrap_or(0).min(44)).collect();
@@ -301,32 +303,32 @@ impl Report {
     }
 
     /// Every table under the other, with plain numbers a spreadsheet can add up.
-    pub fn csv(&self) -> String {
-        self.csv_with(&decimal_mark())
+    pub fn csv(&self, say: &dyn Fn(&str) -> String) -> String {
+        self.csv_with(&decimal_mark(), say)
     }
 
-    fn csv_with(&self, mark: &str) -> String {
+    fn csv_with(&self, mark: &str, say: &dyn Fn(&str) -> String) -> String {
         let plain = |v: f64| if v.fract() == 0.0 { format!("{v:.0}") } else { format!("{v:.2}").replace('.', mark) };
         let mut out = String::from("\u{feff}");
         let mut line = |cells: Vec<String>| out += &format!("{}\r\n", cells.join(";"));
         for s in &self.sections {
             for t in &s.tables {
-                line(vec![crate::cell(&t.title.map_or(s.title.into(), |n| format!("{}: {n}", s.title)))]);
+                line(vec![crate::cell(&t.title.map_or(say(s.title), |n| format!("{}: {}", say(s.title), say(n))))]);
                 if !t.columns.is_empty() {
-                    line(t.columns.iter().zip(&t.units).map(|(c, u)| crate::cell(&if u.is_empty() { c.to_string() } else { format!("{c}, {u}") })).collect());
+                    line(t.columns.iter().zip(&t.units).map(|(c, u)| crate::cell(&if u.is_empty() { say(c) } else { format!("{}, {}", say(c), say(u)) })).collect());
                 }
                 // A column without a unit of its own keeps it beside each number.
                 for r in &t.rows {
                     line(r.iter().enumerate().map(|(i, c)| match c.value {
                         Some(v) if t.units.get(i).is_some_and(|u| !u.is_empty()) || c.text.parse::<f64>().is_ok() => plain(v),
-                        _ => crate::cell(&c.text),
+                        _ => crate::cell(&say(&c.text)),
                     }).collect());
                 }
                 line(vec![]);
             }
             if let Some(h) = &s.history {
-                line(vec![crate::cell(&format!("{}: over time", s.title))]);
-                line(["Time", "Whole PC, W", "CPU, W", "Graphics card, W", "CPU load, %", "Graphics card load, %", "Memory used, %", "CPU, °C", "Graphics card, °C", "Download, bytes a second", "Upload, bytes a second"].map(crate::cell).to_vec());
+                line(vec![crate::cell(&format!("{}: {}", say(s.title), say("over time")))]);
+                line(["Time", "Whole PC, W", "CPU, W", "Graphics card, W", "CPU load, %", "Graphics card load, %", "Memory used, %", "CPU, °C", "Graphics card, °C", "Download, bytes a second", "Upload, bytes a second"].map(|c| crate::cell(&say(c))).to_vec());
                 for p in &h.points {
                     let values = [p.total_w, p.cpu_w, p.gpu_w, p.cpu_pct, p.gpu_pct, p.ram_pct, p.cpu_temp, p.gpu_temp, p.down_bps, p.up_bps];
                     line(std::iter::once(crate::cell(&time(p.t).text)).chain(values.map(|v| v.map_or(String::new(), plain))).collect());
@@ -382,13 +384,15 @@ mod tests {
 
     #[test]
     fn a_table_opens_in_a_european_spreadsheet() {
-        let csv = report().csv_with(",");
+        let csv = report().csv_with(",", &str::to_string);
+        let polish = report().csv_with(",", &|t| if t == "App" { "Aplikacja".into() } else { t.into() });
+        assert!(polish.contains("\"Aplikacja\";\"Downloaded, bytes\""), "{polish}");
         assert!(csv.contains("\"App\";\"Downloaded, bytes\";\"Share\"\r\n\"'=a;\"\"b\"\"\";1536;\"12.5%\"\r\n\"c\";5;\"–\"\r\n"), "{csv}");
     }
 
     #[test]
     fn text_lines_up() {
-        let text = report().text();
+        let text = report().text(&str::to_string);
         assert!(text.contains("App     Downloaded  Share\r\n=a;\"b\"  1.5 KB      12.5%\r\nc       5 B         –\r\n"), "{text}");
     }
 

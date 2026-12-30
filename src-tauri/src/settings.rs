@@ -5,9 +5,13 @@ use std::net::SocketAddr;
 /// The names in styles.css. The light ones come last.
 const THEMES: [&str; 10] = ["dark", "midnight", "ember", "reef", "neon", "mono", "own", "light", "sakura", "own-light"];
 
+pub const LANGUAGES: [&str; 3] = ["en", "pl", "ru"];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// One of LANGUAGES. The page translates everything it shows.
+    pub language: String,
     pub theme: String,
     /// The three light colours of the user's own theme, as #rrggbb.
     pub glows: [String; 3],
@@ -21,7 +25,9 @@ pub struct Settings {
     pub currency: String,
     /// The user asked for Core Temp to come and go with the app.
     pub start_core_temp: bool,
-    /// Ask GitHub for a newer version when the window opens.
+    /// Scan the home network while the Devices page is open.
+    pub auto_scan: bool,
+    /// Ask GitHub for a newer version when the window opens, and every few hours after that.
     pub check_updates: bool,
     /// None until the user enters one: no tariff is assumed.
     pub price_per_kwh: Option<f64>,
@@ -39,6 +45,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: "en".into(),
             theme: "dark".into(),
             glows: ["#ff3d81", "#7a3cff", "#00b3ff"].map(Into::into),
             lights: Lights::default(),
@@ -48,6 +55,7 @@ impl Default for Settings {
             retention_days: 30,
             currency: "PLN".into(),
             start_core_temp: true,
+            auto_scan: true,
             check_updates: true,
             price_per_kwh: None,
             base_watts: 35.0,
@@ -76,6 +84,9 @@ impl Settings {
                 Err(format!("{name} must be between {lo} and {hi}"))
             }
         };
+        if !LANGUAGES.contains(&self.language.as_str()) {
+            return Err("There is no such language".into());
+        }
         if !THEMES.contains(&self.theme.as_str()) {
             return Err("There is no theme with that name".into());
         }
@@ -137,7 +148,8 @@ mod tests {
 
     #[test]
     fn nonsense_is_rejected() {
-        let bad: [fn(&mut Settings); 12] = [
+        let bad: [fn(&mut Settings); 13] = [
+            |s| s.language = "xx".into(),
             |s| s.lights.light.speed = 11,
             |s| s.glows[0] = "red".into(),
             |s| s.glows[1] = "#12345;".into(),

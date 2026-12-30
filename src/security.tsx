@@ -5,6 +5,7 @@ import { api, bytes, duration, usePolled, when, type Alert, type Connection, typ
 import { Connections, SortHead } from "./network";
 import type { PageProps } from "./pages";
 import { Fact, Pane, Panel, Segments, Tabs, useConfirm, useIdle, type Question } from "./ui";
+import { fixed, locale } from "./lang";
 
 type Ask = (q: Question) => void;
 const LEVELS: Record<Severity, { name: string; tone: string; icon: LucideIcon; rank: number }> = {
@@ -36,7 +37,7 @@ function Shield({ d }: { d: Security }) {
         <div className="min-w-64 flex-1">
           <h2 className="font-display text-[30px] font-semibold leading-tight">{!d.checked ? "Looking around…" : worst ? `${open.length} ${open.length === 1 ? "thing" : "things"} to look at` : "Nothing needs your attention"}</h2>
           <p className="mt-1 max-w-[52ch] text-ink-2">{worst ? worst.title : "Ultimate Toolset looks for unusual programs, connections and settings. It doesn't replace your antivirus."}</p>
-          {d.checked && <p className="mt-2 text-[13px] text-ink-3">{d.procs.length} programs watched, last checked {new Date(d.checked).toLocaleTimeString()}</p>}
+          {d.checked && <p className="mt-2 text-[13px] text-ink-3">{d.procs.length} programs watched, last checked {new Date(d.checked).toLocaleTimeString(locale())}</p>}
           {d.problem && <p role="alert" className="mt-2">The last check did not finish: {d.problem}</p>}
         </div>
       </div>
@@ -137,7 +138,7 @@ function Programs({ d, ask }: { d: Security; ask: Ask }) {
                 <tr className="row border-t border-edge">
                   <td className="max-w-0 py-1" style={{ width: "38%" }}><button className="press flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-left" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}><Arrow open={open === key} /><span className="truncate font-medium">{p.name}</span><span className="text-[12px] tabular-nums text-ink-3">{p.pid}</span></button></td>
                   <td className="max-w-0 truncate pr-3 text-ink-2" title={maker(p.signature)}><Maker s={p.signature} /></td>
-                  <td className="w-28 text-right tabular-nums">{count(p) || ""}</td><td className="w-20 text-right tabular-nums">{p.cpu < 0.05 ? "0%" : `${p.cpu.toFixed(1)}%`}</td><td className="w-24 text-right tabular-nums">{bytes(p.memory)}</td>
+                  <td className="w-28 text-right tabular-nums">{count(p) || ""}</td><td className="w-20 text-right tabular-nums">{p.cpu < 0.05 ? "0%" : `${fixed(p.cpu, 1)}%`}</td><td className="w-24 text-right tabular-nums">{bytes(p.memory)}</td>
                 </tr>
                 <tr><td colSpan={5} className="p-0"><Folding open={open === key}>
                   <div className="pb-3 pl-7 pr-1">
@@ -186,7 +187,7 @@ function Events({ d }: { d: Security }) {
       <table className="selectable w-full">
         <tbody>{d.events.slice(0, all ? 400 : 20).map((e, i) => (
           <tr key={`${e.t} ${e.pid} ${e.started} ${i}`} className="row border-t border-edge first:border-0">
-            <td className="w-24 py-2 tabular-nums text-ink-2">{new Date(e.t).toLocaleTimeString()}</td>
+            <td className="w-24 py-2 tabular-nums text-ink-2">{new Date(e.t).toLocaleTimeString(locale())}</td>
             <td className="w-24"><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: `var(${e.started ? "--good" : "--loss"})` }} aria-hidden />{e.started ? "Opened" : "Closed"}</span></td>
             <td className="max-w-0"><p className="truncate" title={e.path ?? ""}><span className="font-medium">{e.name}</span> <span className="text-[13px] text-ink-3">{e.path}</span></p></td>
             <td className="w-56 truncate pl-3 text-right text-[13px] text-ink-2">{e.parent && `by ${e.parent}`}</td>
@@ -252,8 +253,8 @@ function ThreatList({ d, again }: { d: Security; again: () => void }) {
   const get = () => { setState({ busy: true, text: null }); api.download("threats").then(() => { setState({ busy: false, text: "Up to date." }); again(); }, (e) => setState({ busy: false, text: `Not downloaded: ${e}` })); };
   const { made, ranges } = d.threats;
   return (
-    <Pane title="Threat list" side={<button className="button press" disabled={state.busy} onClick={get}>{state.busy ? "Downloading…" : made ? "Update" : "Download"}</button>}>
-      <p className="max-w-[85ch] text-ink-2">{made ? `${ranges.toLocaleString()} address ranges run by criminals, from Spamhaus DROP, dated ${when(made)}.` : "There is no list yet, so connections can't be compared with known bad addresses. It's a small free file from Spamhaus."} Your connections are compared with it on this PC. It only downloads when you press the button.</p>
+    <Pane title="Threat list" side={<button className="button press" disabled={state.busy} onClick={get}>{state.busy ? "Downloading…" : made ? "Update list" : "Download list"}</button>}>
+      <p className="max-w-[85ch] text-ink-2">{made ? `${ranges.toLocaleString(locale())} address ranges run by criminals, from Spamhaus DROP, dated ${when(made)}.` : "There is no list yet, so connections can't be compared with known bad addresses. It's a small free file from Spamhaus."} Your connections are compared with it on this PC. It only downloads when you press the button.</p>
       {state.text && <p role="status" className="mt-2">{state.text}</p>}
     </Pane>
   );

@@ -7,6 +7,7 @@ import { api, bytes, daysAgo, today, usePolled, when, type CountryFacts, type It
 import { Flag, topology, total, usePan, ZoomButtons, type P } from "./map";
 import type { PageProps } from "./pages";
 import { Fact, Pane, useIdle } from "./ui";
+import { locale } from "./lang";
 
 // Longitude and latitude map straight to x and y here, as in the satellite pictures.
 const W = 1000, H = 500;
@@ -36,8 +37,8 @@ const KINDS: Record<string, string> = { severeStorms: "--cpu", wildfires: "--low
 let kept: ReadonlySet<Id> = new Set();
 
 type Picked = { layer: LayerId; item: Item } | { country: string | null; name: string } | { lookup: Lookup };
-const clock = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-const number = (v: number, digits = 0) => v.toLocaleString(undefined, { maximumFractionDigits: digits });
+const clock = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+const number = (v: number, digits = 0) => v.toLocaleString(locale(), { maximumFractionDigits: digits });
 const label = (layer: LayerId, i: Item) => i.name ?? (layer === "aircraft" ? `Aircraft ${i.id}` : layer === "ships" ? `Ship ${i.id}` : "No name");
 // The satellite passes during the day, so today's picture is still full of gaps.
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -542,7 +543,7 @@ export function OpenWorldPage(_: PageProps) {
     if (!on.has(id)) return { text: l.source };
     if (failed[id]) return { text: failed[id]!, bad: true };
     if ((id === "satellite" || id === "lights") && !(id in failed)) return { text: "Loading…", busy: true };
-    if (id === "satellite") return { text: `Taken ${new Date(day).toLocaleDateString(undefined, { day: "numeric", month: "long" })}` };
+    if (id === "satellite") return { text: `Taken ${new Date(day).toLocaleDateString(locale(), { day: "numeric", month: "long" })}` };
     if (id === "lights" || id === "networks") return { text: id === "lights" ? "Taken in 2016" : "Click a country" };
     const s = id === "rain" ? rain : layers[id];
     const problem = s.error ?? s.data?.problem;

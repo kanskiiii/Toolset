@@ -250,7 +250,7 @@ export function City({ space, look, hover, act }: { space: Space; look: Look; ho
         onKeyDown={(e) => { const k = keys[e.key]; if (k) { e.preventDefault(); k(); } }}
         onPointerDown={(e) => { if (e.button > 2) return; e.currentTarget.setPointerCapture(e.pointerId); world.current.drag = { x: e.clientX, y: e.clientY, far: 0, pan: e.button > 0 || e.shiftKey }; }}
         onPointerMove={move} onPointerUp={up} onPointerCancel={() => (world.current.drag = null)} onPointerLeave={() => { hover(null); mark(-1); }} onContextMenu={(e) => e.preventDefault()} />
-      <div ref={names} className="names" aria-hidden>{labels.map(({ cell }) => <span key={`${cell.b.dir}.${cell.b.file}`}><b>{cell.b.what === "small" ? "Smaller files" : cell.top.name}</b> {bytes(cell.top.size)}</span>)}</div>
+      <div ref={names} className="names" aria-hidden>{labels.map(({ cell }) => <span key={`${cell.b.dir}.${cell.b.file}`}><b translate={cell.b.what === "small" ? undefined : "no"}>{cell.b.what === "small" ? "Smaller files" : cell.top.name}</b> {bytes(cell.top.size)}</span>)}</div>
       {problem ? <p role="alert" className="absolute inset-0 grid place-items-center text-white">{problem}</p> : (
         <div className="pilot" role="group" aria-label="Camera">
           <button className="press" aria-pressed={spin} onClick={() => setSpin(!spin)}><Orbit size={16} aria-hidden />Spin</button>

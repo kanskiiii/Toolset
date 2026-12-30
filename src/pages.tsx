@@ -8,6 +8,7 @@ import {
 import { verdict } from "./verdict";
 import { Themes } from "./themes";
 import { Chart, Fact, Meter, Pane, PowerRail, Ring, Rolling, Segments, Tabs, Tag, parts, Panel, Spark, Bars, TempRing, Slider, Stat, severity, type TabItem, Row, Toggle } from "./ui";
+import { LANGUAGES, fixed, locale } from "./lang";
 
 export interface PageProps { s: Snapshot; inv: Inventory | null; cfg: Settings; save: (change: Partial<Settings>) => Promise<string | null>; go: (page: PageId, part?: string) => void; /** The tab to open on. */ part?: string }
 export type PageId = "overview" | "hardware" | "power" | "devices" | "traffic" | "map" | "world" | "security" | "diagnostics" | "space" | "lights" | "bench" | "reports" | "settings";
@@ -85,7 +86,7 @@ export function Overview({ s, inv, cfg, go }: PageProps) {
       </Pane>
 
       <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
-        <LiveTile name="CPU" icon={Cpu} tone="var(--cpu)" value={s.cpu.usage} format={percent} note={[s.cpu.mhz && `${(s.cpu.mhz / 1000).toFixed(2)} GHz`, watts(s.power.cpu_package.value)].filter(Boolean).join(", ")} open={() => go("hardware", "cpu")}><Spark points={points} max={100} lines={[{ key: "cpu_pct", color: "var(--cpu)" }]} /></LiveTile>
+        <LiveTile name="CPU" icon={Cpu} tone="var(--cpu)" value={s.cpu.usage} format={percent} note={[s.cpu.mhz && `${fixed(s.cpu.mhz / 1000, 2)} GHz`, watts(s.power.cpu_package.value)].filter(Boolean).join(", ")} open={() => go("hardware", "cpu")}><Spark points={points} max={100} lines={[{ key: "cpu_pct", color: "var(--cpu)" }]} /></LiveTile>
         <LiveTile name="Graphics card" icon={Gpu} tone="var(--gpu)" value={s.gpu?.usage ?? null} format={percent} note={s.gpu ? `${bytes(s.gpu.vram_used)} of ${bytes(s.gpu.vram_total)}, ${watts(s.power.gpu_board.value)}` : "No graphics card found"} open={() => go("hardware", "gpu")}><Spark points={points} max={100} lines={[{ key: "gpu_pct", color: "var(--gpu)" }]} /></LiveTile>
         <LiveTile name="Memory" icon={MemoryStick} tone="var(--ram)" value={(s.memory.used / s.memory.total) * 100} format={percent} note={`${bytes(s.memory.used)} of ${bytes(s.memory.total)}`} open={() => go("hardware", "memory")}><Spark points={points} max={100} lines={[{ key: "ram_pct", color: "var(--ram)" }]} /></LiveTile>
         <LiveTile name="Download" icon={ArrowDown} tone="var(--down)" value={s.traffic.down_bps} format={speed} note={`Upload ${speed(s.traffic.up_bps)}`} open={() => go("traffic")}><Spark points={points} lines={[{ key: "down_bps", color: "var(--down)" }, { key: "up_bps", color: "var(--up)" }]} /></LiveTile>
@@ -105,8 +106,8 @@ export function Overview({ s, inv, cfg, go }: PageProps) {
         </Pane>
         <div className="grid gap-4">
           <Glance icon={s.alerts ? ShieldAlert : Shield} tone={s.alerts ? "var(--bad)" : "var(--good)"} title={s.alerts ? `${s.alerts} security ${s.alerts === 1 ? "alert" : "alerts"}` : security?.checked ? "No security alerts" : "Looking around…"} note={guarded || "See what is being watched"} open={() => go("security")} />
-          <Glance icon={HeartPulse} tone={!health ? "#0f9f8f" : worst ? "var(--low)" : "var(--good)"} title={health ? verdict(health) : "Check this PC's health"} note={worst?.title ?? (health ? `Checked at ${new Date(health.at).toLocaleTimeString()}` : "Heat, drives, crashes, updates and more")} open={() => go("diagnostics")} />
-          <Glance icon={Network} tone="#0a86b8" title={home ? `${here} ${here === 1 ? "device" : "devices"} on your network` : "Reading your network…"} note={home?.last_scan ? `Last scan ${when(home.last_scan)}` : "Press Scan there to look for all of them"} open={() => go("devices")} />
+          <Glance icon={HeartPulse} tone={!health ? "#0f9f8f" : worst ? "var(--low)" : "var(--good)"} title={health ? verdict(health) : "Check this PC's health"} note={worst?.title ?? (health ? `Checked at ${new Date(health.at).toLocaleTimeString(locale())}` : "Heat, drives, crashes, updates and more")} open={() => go("diagnostics")} />
+          <Glance icon={Network} tone="#0a86b8" title={home ? `${here} ${here === 1 ? "device" : "devices"} on your network` : "Reading your network…"} note={home?.last_scan ? `Last scan ${when(home.last_scan)}` : "Open Devices to look for all of them"} open={() => go("devices")} />
         </div>
       </div>
 
@@ -192,7 +193,7 @@ export function Power({ s, cfg, go }: PageProps) {
 
       <Pane title="Every reading">
         <table className="selectable w-full">
-          <thead className="text-left text-[13px] text-ink-3"><tr><th className="pb-2 font-normal">Part</th><th className="pb-2 text-right font-normal">Power</th><th className="pb-2 text-right font-normal">Share</th><th className="w-[52%] pb-2 pl-8 font-normal">Where it comes from</th></tr></thead>
+          <thead className="text-left text-[13px] text-ink-3"><tr><th className="pb-2 font-normal">Part</th><th className="pb-2 text-right font-normal">Power draw</th><th className="pb-2 text-right font-normal">Share</th><th className="w-[52%] pb-2 pl-8 font-normal">Where it comes from</th></tr></thead>
           <tbody>
             {readings.filter((x) => x.r.source !== "unavailable").map(({ name, tone, r, share, note }) => (
               <tr key={name} className="row border-t border-edge">
@@ -281,9 +282,9 @@ export function Hardware({ s, inv, cfg, part: start }: PageProps) {
               </div>
               <dl>
                 <Fact label="Load">{percent(s.cpu.usage)}</Fact>
-                <Fact label="Clock">{s.cpu.mhz ? `${(s.cpu.mhz / 1000).toFixed(2)} GHz` : "–"}</Fact>
+                <Fact label="Clock">{s.cpu.mhz ? `${fixed(s.cpu.mhz / 1000, 2)} GHz` : "–"}</Fact>
                 <Fact label="Cores and threads">{inv?.cores ?? "–"} cores, {inv?.threads ?? s.cpu.cores.length} threads</Fact>
-                <Fact label="Power">{watts(s.power.cpu_package.value)}</Fact>
+                <Fact label="Power draw">{watts(s.power.cpu_package.value)}</Fact>
                 <Fact label="Temperature, hottest core">{s.cpu.temp != null ? degrees(s.cpu.temp) : <span className="text-ink-3">Open Core Temp to see it</span>}</Fact>
               </dl>
             </Pane>
@@ -304,8 +305,8 @@ export function Hardware({ s, inv, cfg, part: start }: PageProps) {
                   <dl>
                     <Fact label="Temperature">{degrees(g.temp)}</Fact>
                     <Fact label="Core and memory clock">{g.core_mhz ?? "–"} / {g.memory_mhz ?? "–"} MHz</Fact>
-                    <Fact label="Fan">{g.fan_pct === 0 || g.fan_rpm === 0 ? "Stopped" : [g.fan_pct != null && percent(g.fan_pct), g.fan_rpm != null && `${g.fan_rpm.toLocaleString("en")} RPM`].filter(Boolean).join(", ") || "No reading"}</Fact>
-                    <Fact label="Power">{g.built_in ? "Counted with the processor" : watts(s.power.gpu_board.value)}{g.limit_w && ` of ${Math.round(g.limit_w)} W`}</Fact>
+                    <Fact label="Fan">{g.fan_pct === 0 || g.fan_rpm === 0 ? "Not spinning" : [g.fan_pct != null && percent(g.fan_pct), g.fan_rpm != null && `${g.fan_rpm.toLocaleString(locale())} RPM`].filter(Boolean).join(", ") || "No reading"}</Fact>
+                    <Fact label="Power draw">{g.built_in ? "Counted with the processor" : watts(s.power.gpu_board.value)}{g.limit_w && ` of ${Math.round(g.limit_w)} W`}</Fact>
                   </dl>
                 </>
               ) : <p className="text-ink-2">No graphics card is answering.</p>}
@@ -467,7 +468,7 @@ function Autostart() {
 function Updates(props: { value: boolean; save: (on: boolean) => Promise<string | null> }) {
   const [version, setVersion] = useState("");
   useEffect(() => void getVersion().then(setVersion), []);
-  return <Toggle label="Look for updates" hint={`You have version ${version}. When the window opens, the app asks GitHub for the newest one and shows a button if there is something new. GitHub sees your IP address, nothing else is sent.`} {...props} />;
+  return <Toggle label="Look for updates" hint={`You have version ${version}. When the window opens and every few hours after that, the app asks GitHub for the newest one and shows a button if there is something new. GitHub sees your IP address, nothing else is sent.`} {...props} />;
 }
 
 export function SettingsPage({ s, cfg, save, part }: PageProps) {
@@ -479,8 +480,8 @@ export function SettingsPage({ s, cfg, save, part }: PageProps) {
   return (
     <>
       <Tabs label="Settings" value={tab} onChange={setTab} tabs={[
-        { id: "look", name: "Look", icon: Palette, tone: "#b0459a", live: "Themes and colours" },
-        { id: "general", name: "General", icon: SlidersHorizontal, tone: "#1c7fd6", live: "Speed and updates" },
+        { id: "look", name: "Appearance", icon: Palette, tone: "#b0459a", live: "Themes and colours" },
+        { id: "general", name: "General", icon: SlidersHorizontal, tone: "#1c7fd6", live: "Language, speed and updates" },
         { id: "power", name: "Electricity", icon: Zap, tone: "#e06f1a", live: cfg.price_per_kwh == null ? "Price not set" : `${cfg.price_per_kwh} ${cfg.currency}/kWh` },
         { id: "warnings", name: "Warnings", icon: TriangleAlert, tone: "#d6455d", live: "Heat, load and space" },
         { id: "history", name: "History", icon: Database, tone: "#0a9a86", live: `Kept for ${cfg.retention_days} ${cfg.retention_days === 1 ? "day" : "days"}` },
@@ -488,9 +489,11 @@ export function SettingsPage({ s, cfg, save, part }: PageProps) {
       <Panel id={tab}>
       {tab === "look" && <Pane title="Theme"><Themes value={cfg.theme} glows={cfg.glows} save={save} /></Pane>}
       {tab === "general" && <Pane title="General">
+        <Choice label="Language" hint="Names of programs, files and devices stay as they are." value={cfg.language} options={LANGUAGES.map((l) => [l.id, l.name])} save={(language) => save({ language })} />
         <Choice label="Refresh readings" hint="Slower uses a little less of the PC." value={cfg.refresh_ms} options={[[500, "Twice a second"], [1000, "Every second"], [2000, "Every 2 seconds"], [5000, "Every 5 seconds"]]} save={(refresh_ms) => save({ refresh_ms })} />
         <Autostart />
         <Toggle label="Start Core Temp with the app" hint="It measures the CPU temperature. It runs out of sight and closes with the app." value={cfg.start_core_temp} save={(start_core_temp) => save({ start_core_temp })} />
+        <Toggle label="Scan the home network by itself" hint="When you open Devices, and every two minutes while it stays open. Turn it off on a network that isn't yours." value={cfg.auto_scan} save={(auto_scan) => save({ auto_scan })} />
         <Updates value={cfg.check_updates} save={(check_updates) => save({ check_updates })} />
       </Pane>}
       {tab === "power" && <><Pane title="Electricity">

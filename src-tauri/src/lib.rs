@@ -40,6 +40,7 @@ use serde::Serialize;
 use settings::Settings;
 use security::{Alert, Event, Findings, Proc, Protection, Severity, Watcher};
 use signature::Signature;
+use std::collections::HashMap;
 use std::net::IpAddr;
 use threats::{Listed, Threats};
 use world::World;
@@ -254,8 +255,10 @@ impl Core {
 }
 
 fn sampler(app: AppHandle, core: Arc<Core>) {
-    let inventory = core.inventory.get_or_init(inventory::read);
-    let mut sensors = match Sensors::new(inventory.drives.iter().map(|d| d.number).collect()) {
+    // Both take a moment, so they run side by side.
+    let parts = core.clone();
+    let reading = thread::spawn(move || parts.inventory.get_or_init(inventory::read).drives.iter().map(|d| d.number).collect());
+    let mut sensors = match Sensors::new() {
         Ok(s) => s,
         Err(e) => return drop(app.emit("fatal", format!("Windows refused access to system information: {e}"))),
     };
@@ -266,6 +269,7 @@ fn sampler(app: AppHandle, core: Arc<Core>) {
     let mut last = Instant::now();
     let mut pruned: Option<Instant> = None;
     let mut first = true;
+    sensors.drives = reading.join().unwrap_or_default();
 
     loop {
         let cfg = lock(&core.settings).clone();
@@ -473,6 +477,11 @@ fn save_settings(app: AppHandle, core: Shared, mut settings: Settings) -> Result
     }
     let before = std::mem::replace(&mut *current, settings.clone());
     drop(current);
+    if before.language != settings.language
+        && let Some(tray) = app.tray_by_id("tray")
+    {
+        tray.set_menu(Some(tray_menu(&app, &settings.language).map_err(text)?)).map_err(text)?;
+    }
     if before.lights != settings.lights {
         core.lights.want(settings.lights.clone());
     }
@@ -483,6 +492,16 @@ fn save_settings(app: AppHandle, core: Shared, mut settings: Settings) -> Result
         let _ = w.set_theme(Some(window_theme(&settings)));
     }
     Ok(settings)
+}
+
+/// The page's words don't reach the icon by the clock.
+fn tray_menu(app: &AppHandle, language: &str) -> tauri::Result<Menu<tauri::Wry>> {
+    let (open, quit) = match language {
+        "pl" => ("Otwórz Ultimate Toolset", "Zakończ"),
+        "ru" => ("Открыть Ultimate Toolset", "Выйти"),
+        _ => ("Open Ultimate Toolset", "Quit"),
+    };
+    Menu::with_items(app, &[&MenuItem::with_id(app, "open", open, true, None::<&str>)?, &MenuItem::with_id(app, "quit", quit, true, None::<&str>)?])
 }
 
 /// Searches for lights again. Changes none of them.
@@ -585,7 +604,7 @@ struct DeviceView {
     last_scan: Option<i64>,
 }
 
-/// Sends nothing unless `scan` is set, which only the Scan button does.
+/// Sends nothing unless `scan` is set, which only the Devices page does.
 #[tauri::command(async)]
 fn get_devices(core: Shared, scan: bool) -> Result<DeviceView, String> {
     let networks = devices::networks();
@@ -854,15 +873,17 @@ fn make_report(core: Shared, sections: Vec<String>, from: NaiveDate, to: NaiveDa
     Ok(made)
 }
 
-/// Saves the report on screen to Downloads and returns where.
+/// Saves the report on screen to Downloads and returns where. `words` are its texts in the language of the page. JSON is
+/// for other programs, so it stays as it is.
 #[tauri::command(async)]
-fn save_report(app: AppHandle, core: Shared, window: WebviewWindow, format: String) -> Result<String, String> {
+fn save_report(app: AppHandle, core: Shared, window: WebviewWindow, format: String, words: HashMap<String, String>) -> Result<String, String> {
+    let say = |t: &str| words.get(t).cloned().unwrap_or_else(|| t.into());
     let made = lock(&core.report).0.clone().ok_or("Make a report first")?;
     let stem = format!("Ultimate Toolset report {} to {}, saved {}", made.from, made.to, Local::now().format("%H-%M-%S"));
     let file = app.path().download_dir().map_err(text)?.join(format!("{stem}.{format}"));
     match format.as_str() {
-        "txt" => std::fs::write(&file, made.text()).map_err(text)?,
-        "csv" => std::fs::write(&file, made.csv()).map_err(text)?,
+        "txt" => std::fs::write(&file, made.text(&say)).map_err(text)?,
+        "csv" => std::fs::write(&file, made.csv(&say)).map_err(text)?,
         "json" => std::fs::write(&file, serde_json::to_vec_pretty(&made).map_err(text)?).map_err(text)?,
         "pdf" => report::pdf(&window, &file)?,
         _ => return Err("There is no such kind of file".into()),
@@ -1070,10 +1091,7 @@ pub fn run() {
             if !quiet {
                 build_window(app.handle())?;
             }
-            let menu = Menu::with_items(app, &[
-                &MenuItem::with_id(app, "open", "Open Ultimate Toolset", true, None::<&str>)?,
-                &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
-            ])?;
+            let menu = tray_menu(app.handle(), &lock(&core.settings).language)?;
             let tray = TrayIconBuilder::with_id("tray")
                 .tooltip("Ultimate Toolset")
                 .menu(&menu)

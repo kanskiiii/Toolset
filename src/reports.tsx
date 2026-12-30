@@ -4,6 +4,7 @@ import { api, daysAgo, degrees, percent, today, type Days, type Report, type Rep
 import { Dates } from "./network";
 import type { PageProps } from "./pages";
 import { Chart, Pane, Segments } from "./ui";
+import { glossary, locale } from "./lang";
 
 const PARTS: { id: string; name: string; icon: LucideIcon; tone: string }[] = [
   { id: "hardware", name: "Hardware", icon: Cpu, tone: "var(--gpu)" },
@@ -21,7 +22,9 @@ const FILES = [["pdf", "PDF"], ["csv", "Table (CSV)"], ["txt", "Text"], ["json",
 const PERIODS = [{ label: "Today", ms: 0 }, { label: "7 days", ms: 6 }, { label: "30 days", ms: 29 }, { label: "Dates", ms: -1 }];
 const MOST = 20;
 const RESULT: Record<string, string> = { Good: "--good", "Worth a look": "--low", "Needs attention": "--bad", Unknown: "--loss" };
-const day = (d: string, year = true) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "long", ...(year && { year: "numeric" }) });
+/** Everything in it that people read. */
+const texts = (r: Report) => r.sections.flatMap((s) => [s.title, s.note ?? "", ...s.tables.flatMap((t) => [t.title ?? "", ...t.columns, ...t.units, ...t.rows.flat().map((c) => c.text)])]);
+const day = (d: string, year = true) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { day: "numeric", month: "long", ...(year && { year: "numeric" }) });
 
 function Rows({ table }: { table: ReportTable }) {
   if (!table.columns.length)
@@ -84,10 +87,10 @@ export function ReportsPage(_: PageProps) {
     setBusy(null);
   };
   const make = () => run("make", async () => (setReport(await api.makeReport(PARTS.filter((p) => parts.includes(p.id)).map((p) => p.id), span)), null));
-  const save = (format: string) => run(format, async () => ({ text: `Saved as ${await api.saveReport(format)}`, ok: true }));
+  const save = (format: string) => run(format, async () => ({ text: `Saved as ${await api.saveReport(format, glossary(texts(report!)))}`, ok: true }));
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="grid items-start gap-5 xl:grid-cols-[330px_minmax(0,1fr)]">
       <div className="screen-only space-y-5 xl:sticky xl:top-0">
         <Pane title="What to include">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-1">
@@ -119,7 +122,7 @@ export function ReportsPage(_: PageProps) {
           <header>
             <h1 className="font-display text-[32px] font-semibold leading-tight">{report.computer ?? "This PC"}</h1>
             <p className="text-[16px]">{report.from === report.to ? day(report.to) : `${day(report.from, report.from.slice(0, 4) !== report.to.slice(0, 4))} to ${day(report.to)}`}</p>
-            <p className="mt-1 text-ink-2">Made by Ultimate Toolset, {new Date(report.made).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
+            <p className="mt-1 text-ink-2">Made by Ultimate Toolset, {new Date(report.made).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" })}</p>
           </header>
           {report.sections.map((s) => <Part key={s.id} s={s} r={report} />)}
         </article>

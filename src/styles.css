@@ -494,8 +494,8 @@ button.tool:hover { color: var(--ink); background: var(--well); }
 .kind b { font-weight: 600; font-variant-numeric: tabular-nums; }
 button.kind:hover { background: color-mix(in srgb, var(--accent) 16%, var(--well)); }
 .swap { animation: swap-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
-.part { flex: none; width: 24%; height: 12px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--ink) 13%, transparent); }
-.part i { display: block; height: 100%; border-radius: 6px; background: var(--tone); transform-origin: left; transform: scaleX(var(--part)); transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1); animation: grow-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.portion { flex: none; width: 24%; height: 12px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.portion i { display: block; height: 100%; border-radius: 6px; background: var(--tone); transform-origin: left; transform: scaleX(var(--part)); transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1); animation: grow-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
 .space-rows { display: grid; gap: 6px; max-height: clamp(420px, 68vh, 980px); overflow: auto; padding-right: 4px; }
 .space-rows li { display: flex; align-items: center; gap: 4px; content-visibility: auto; contain-intrinsic-height: auto 62px; animation: row-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc(var(--n) * 18ms); }
 .space-rows .line { display: flex; flex: 1; align-items: center; gap: 16px; min-width: 0; padding: 10px 14px 10px 16px; border-radius: 13px; text-align: left; background: var(--well); box-shadow: inset 4px 0 0 var(--tone), inset 0 0 0 1px var(--edge); transition: background 0.15s; }
@@ -507,9 +507,9 @@ button.kind:hover { background: color-mix(in srgb, var(--accent) 16%, var(--well
 .sheet .top { position: sticky; top: 0; z-index: 1; height: 36px; font-size: 13px; font-weight: 600; background: var(--solid); box-shadow: 0 1px 0 var(--edge); }
 .branch { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(60px, 15%) 78px 84px 84px 74px 76px; align-items: center; gap: 8px; height: 34px; padding-right: 8px; font-variant-numeric: tabular-nums; }
 li.branch { content-visibility: auto; contain-intrinsic-height: auto 34px; animation: row-in 0.22s ease-out backwards; }
-.branch > span:not(:first-child):not(.part), .branch > b { text-align: right; white-space: nowrap; }
+.branch > span:not(:first-child):not(.portion), .branch > b { text-align: right; white-space: nowrap; }
 .branch > b { font-weight: 600; }
-.branch .part { width: 100%; }
+.branch .portion { width: 100%; }
 .branch .tool { min-height: 28px; opacity: 0.55; }
 li.branch:hover .tool, .branch .tool:focus-visible { opacity: 1; }
 li.branch:hover, button.ends:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }

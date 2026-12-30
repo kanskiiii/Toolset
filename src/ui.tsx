@@ -2,6 +2,7 @@ import { CircleHelp, Gauge, Sigma, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { watts, type Point, type Reading, type Snapshot, type Source } from "./api";
+import { t } from "./lang";
 
 /** The chart code is large and Overview has no chart, so it is read when the first one is needed. */
 const RealChart = lazy(() => import("./Chart").then((m) => ({ default: m.Chart })));
@@ -83,7 +84,7 @@ export function Rolling({ value, format }: { value: number | null; format: (v: n
   useLayoutEffect(() => {
     const from = at.current, to = value ?? 0;
     // Written straight to the page: going through React ten times for each number cost more than the numbers did.
-    const show = (v: number | null) => { const t = write.current(v); if (text.current!.textContent !== t) text.current!.textContent = t; };
+    const show = (v: number | null) => { const now = t(write.current(v)); if (text.current!.textContent !== now) text.current!.textContent = now; };
     // Nobody watches the steps in a window that isn't in front, or when the text would stay the same.
     if (value == null || !document.hasFocus() || write.current(from) === write.current(to) || matchMedia("(prefers-reduced-motion: reduce)").matches) { at.current = to; show(value); return; }
     show(from);
@@ -276,7 +277,7 @@ export function Segments<T extends number>({ options, value, onChange, label }: 
   return (
     <div role="group" aria-label={label} className="flex rounded-xl p-1" style={{ background: "var(--well)" }}>
       {options.map((o) => (
-        <button key={o.ms} aria-pressed={o.ms === value} onClick={() => onChange(o.ms)} className={`relative rounded-lg px-3 py-1 text-[13px] ${o.ms === value ? "text-ink" : "text-ink-2 hover:text-ink"}`}>
+        <button key={o.ms} aria-pressed={o.ms === value} onClick={() => onChange(o.ms)} className={`relative whitespace-nowrap rounded-lg px-3 py-1 text-[13px] ${o.ms === value ? "text-ink" : "text-ink-2 hover:text-ink"}`}>
           {o.ms === value && <motion.span layoutId={label} className="absolute inset-0 rounded-lg" style={{ background: "color-mix(in srgb, var(--accent) 38%, var(--pane-raised))", boxShadow: "inset 0 1px 0 var(--shine), inset 0 0 0 1px var(--edge)" }} transition={{ type: "spring", stiffness: 480, damping: 32 }} />}
           <span className="relative">{o.label}</span>
         </button>
@@ -335,7 +336,7 @@ export function PowerRail({ power }: { power: Snapshot["power"] }) {
         {list.map((p) => {
           const share = Math.round((p.reading.value! / sum) * 100);
           return (
-            <div key={p.name} role="listitem" tabIndex={0} className="part" style={{ flex: `${p.reading.value} 1 0`, backgroundColor: `var(--${p.tone})` }} title={`${p.name}: ${watts(p.reading.value)}, ${share}%\n${p.reading.reason ?? "Read from a sensor"}`} aria-label={`${p.name}, ${watts(p.reading.value)}, ${share} percent, ${p.reading.source}`} />
+            <div key={p.name} role="listitem" tabIndex={0} className="part" style={{ flex: `${p.reading.value} 1 0`, backgroundColor: `var(--${p.tone})` }} title={`${p.name}: ${watts(p.reading.value)}, ${share}%. ${p.reading.reason ?? "Read from a sensor"}`} aria-label={`${p.name}, ${watts(p.reading.value)}, ${share} percent, ${p.reading.source}`} />
           );
         })}
         <div className="current" aria-hidden><i ref={flow} /></div>

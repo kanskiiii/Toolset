@@ -1,11 +1,28 @@
 <p align="center"><img src="docs/pictures/banner.png" alt="Ultimate Toolset: see what your PC is really doing. Free, open source, and your readings stay with you." width="100%"></p>
 
-<p align="center"><a href="https://github.com/kanskiiii/Toolset/releases/latest/download/Ultimate-Toolset-setup.exe"><img src="docs/pictures/download.png" alt="Download for Windows" width="230"></a></p>
-<p align="center">Windows 11, about 6 MB. <a href="https://github.com/kanskiiii/Toolset/releases">All versions</a></p>
+<p align="center"><a href="https://github.com/kanskiiii/Toolset/releases/latest/download/Ultimate-Toolset-setup.exe"><img src="docs/pictures/download.png" alt="Download for Windows" width="460"></a></p>
+<p align="center">Windows 11. English, Polski, Русский. <a href="https://github.com/kanskiiii/Toolset/releases">All versions</a></p>
+
+> [!NOTE]
+> **Windows may warn you about the installer.** It isn't signed, because a certificate costs money, so SmartScreen or Defender can be wary of it, and an early version was once removed on a friend's PC. You don't have to take my word that it's fine:
+> - All the code is on this page, and GitHub builds the installer from it, not my PC.
+> - Each release lists the file's SHA-256, so you can check that you got the same file.
+>
+> If SmartScreen appears, **More info** shows **Run anyway**. If Defender names a threat, leave Defender on and tell me the name in [Issues](https://github.com/kanskiiii/Toolset/issues), so I can sort it out with Microsoft.
 
 Ultimate Toolset puts what usually takes many small programs into one: temperatures, power, your network, security, disk space and lights. There is no account, no tracking and no advertising.
 
 ![The overview: power, temperatures, load and drives at a glance](docs/pictures/overview.jpg)
+
+## What is new in 0.4.0
+
+- **English, Polish and Russian**, for every page and for reports. Choose in Settings, General.
+- **Devices scans by itself** when you open the page and keeps the list fresh while you look at it.
+- **Updates show up sooner**: the app looks for them every few hours.
+
+![The overview in English, Polish and Russian](docs/pictures/languages.jpg)
+
+Everything that changed, version by version, is in the [changelog](CHANGELOG.md).
 
 ## A quick tour
 
@@ -37,7 +54,7 @@ Live temperatures, load, clocks and memory, with the real name and model of each
 
 | Section | What you get |
 |---|---|
-| **Devices** | What is on your home network |
+| **Devices** | What is on your home network, scanned when you open the page |
 | **Traffic** | Which app uses the connection, and how much each day |
 | **World map** | Where your PC connects to |
 | **Security** | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
@@ -45,13 +62,13 @@ Live temperatures, load, clocks and memory, with the real name and model of each
 | **Test bench** | Tests for the keyboard, mouse, screen and sound |
 | **Reports** | What you choose, as PDF, CSV, text or JSON |
 
-There are eight themes, and you can make your own.
+The app speaks English, Polish and Russian. The setup window is in English. There are eight themes, and you can make your own.
 
 ![Eight themes and one of your own](docs/pictures/themes.jpg)
 
 ## Installing
 
-1. Run the installer. It isn't signed, because a certificate costs money, so Windows may say it doesn't know the publisher. Each release lists the file's SHA-256, so you can check your download.
+1. Run the installer. If Windows warns you, see the note at the top.
 2. The installer offers to set up **Core Temp**, the free program by Arthur Liberman that reads the CPU temperature. Its licence doesn't allow copies inside other installers, so Windows downloads it from [alcpu.com](https://www.alcpu.com/CoreTemp/). The app then runs it out of sight. If you say no, everything except the CPU temperature and some power figures still works.
 3. The app needs administrator rights to read data per app, so Windows asks each time you open it.
 
@@ -77,9 +94,9 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 
 ## What is sent
 
-Nothing about you or your PC is uploaded. The app makes one request by itself: when its window opens, it asks github.com for the newest version number. You can turn that off in Settings, General. The rest happens only when you ask for it:
+Nothing about you or your PC is uploaded. The app makes one request to the internet by itself: when its window opens, and every few hours after that, it asks github.com for the newest version number. You can turn that off in Settings, General. The rest happens only when you open a page or ask for it:
 
-- **Scan:** a request to each address on your home network, and name lookups through your DNS server.
+- **Devices:** a request to each address on your home network, and name lookups through your DNS server. This runs when you open the page and every two minutes while it stays open. In Settings, General you can turn that off, so it runs only when you press Scan. Do that on a network that isn't yours.
 - **Smart plug:** a request to the address you enter.
 - **Location data:** a download of about 65 MB from download.db-ip.com. Your connections are never sent.
 - **Threat list:** a small download from www.spamhaus.org.

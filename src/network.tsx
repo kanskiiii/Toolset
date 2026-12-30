@@ -44,7 +44,7 @@ export function Connections({ list }: { list: Connection[] }) {
   return (
     <div className="mb-3 ml-9 rounded-xl px-4 py-2" style={{ background: "var(--well)" }}>
       <table className="selectable w-full text-[13px] tabular-nums">
-        <thead className="text-left text-ink-3"><tr><th className="py-1 font-normal">Remote address</th><th className="font-normal">Port</th><th className="font-normal">Type</th><th className="font-normal">State</th><th className="text-right font-normal">Open for</th><th className="text-right font-normal">Down</th><th className="text-right font-normal">Up</th></tr></thead>
+        <thead className="text-left text-ink-3"><tr><th className="py-1 font-normal">Remote address</th><th className="font-normal">Port</th><th className="font-normal">Type</th><th className="font-normal">State</th><th className="text-right font-normal">Open for</th><th className="text-right font-normal">Received</th><th className="text-right font-normal">Sent</th></tr></thead>
         <tbody>
           {list.toSorted((a, b) => sum(b.bytes) - sum(a.bytes) || a.remote.localeCompare(b.remote)).map((c) => (
             <tr key={`${c.pid} ${c.protocol} ${c.local_port} ${c.remote} ${c.remote_port}`} className="border-t border-edge" title={`Process ${c.pid}, local port ${c.local_port}`}>
@@ -108,7 +108,7 @@ export function TrafficPage({ s }: PageProps) {
             <div><Speed name="Download" tone="down" value={s.traffic.down_bps} /><Stream bps={s.traffic.down_bps} tone="down" /></div>
             <div><Speed name="Upload" tone="up" value={s.traffic.up_bps} /><Stream bps={s.traffic.up_bps} tone="up" back /></div>
           </div>
-          <span className="flow-end" style={{ "--tone": "var(--l2)" } as CSSProperties}><Monitor size={34} aria-hidden /><span>This PC</span></span>
+          <span className="flow-end" style={{ "--tone": "var(--l2)" } as CSSProperties}><Monitor size={34} aria-hidden /><span className="text-center">This PC</span></span>
         </div>
       </Pane>
 
@@ -147,7 +147,7 @@ export function TrafficPage({ s }: PageProps) {
                   <td className="max-w-0 py-1">
                     <button className="press flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left" aria-expanded={open === r.key} onClick={() => setOpen(open === r.key ? null : r.key)}>
                       <ChevronRight size={16} aria-hidden className="shrink-0 text-ink-3" style={{ transform: open === r.key ? "rotate(90deg)" : "none", transition: "transform .2s" }} />
-                      <AppMark name={r.name} /><span className="min-w-0"><span className="block truncate font-medium">{r.name}</span><span className="block truncate text-[12px] text-ink-3" title={r.path ?? ""}>{r.path}</span></span>
+                      <AppMark name={r.name} /><span className="min-w-0"><span translate={r.path ? "no" : undefined} className="block truncate font-medium">{r.name}</span><span className="block truncate text-[12px] text-ink-3" title={r.path ?? ""}>{r.path}</span></span>
                     </button>
                   </td>
                   <td className="w-32 pl-3">{r.total && <div className="meter" style={{ "--tone": "var(--down)", "--at": `${(sum(r.total) / most) * 100}%` } as CSSProperties} aria-hidden><i /></div>}</td>
@@ -229,7 +229,11 @@ function NetworkMap({ devices, pc, picked, pick, scanning }: { devices: Device[]
   );
 }
 
-export function DevicesPage({ inv }: PageProps) {
+/** One scan at a time. Whoever comes back to the page while it runs waits for the same one. */
+let running: Promise<DeviceView> | null = null;
+const scanNow = () => (running ??= api.devices(true).finally(() => (running = null)));
+
+export function DevicesPage({ inv, cfg }: PageProps) {
   const { data: polled, error } = usePolled(() => api.devices(false), "devices", 15_000);
   const [scanned, setScanned] = useState<DeviceView | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -244,7 +248,7 @@ export function DevicesPage({ inv }: PageProps) {
     setScanning(true);
     setMessage(null);
     try {
-      const v = await api.devices(true);
+      const v = await scanNow();
       setScanned(v);
       const [here, fresh] = [v.devices.filter((d) => d.here).length, v.devices.filter((d) => d.new).length];
       setMessage(`Found ${here} ${here === 1 ? "device" : "devices"} besides this PC${fresh ? `, ${fresh} new` : ""}.`);
@@ -253,6 +257,13 @@ export function DevicesPage({ inv }: PageProps) {
     }
     setScanning(false);
   };
+  useEffect(() => {
+    if (!cfg.auto_scan) return;
+    const run = () => void (document.hidden || scan());
+    run();
+    const id = setInterval(run, 120_000);
+    return () => clearInterval(id);
+  }, [cfg.auto_scan]);
 
   if (!view) return <p className="text-ink-2">{error ? `Devices could not be read: ${error}` : "Reading your network…"}</p>;
   const device = view.devices.find((d) => d.mac === picked);
@@ -270,7 +281,7 @@ export function DevicesPage({ inv }: PageProps) {
                       <Fact label="Full name">{device.name ?? "Not given"}</Fact>
                       <Fact label="Maker">{device.maker ?? (device.private_mac ? "Hidden, it uses a private address" : "Not in the public list")}</Fact>
                       <Fact label="Hardware address">{device.mac}</Fact>
-                      <Fact label="Status">{device.new ? "New since the last scan" : device.here ? "Here" : "Did not answer the last scan"}</Fact>
+                      <Fact label="Status">{device.new ? "First seen in the last day" : device.here ? "Here" : "Not seen in the last 5 minutes"}</Fact>
                       <Fact label="First seen">{when(device.first_seen)}</Fact><Fact label="Last seen">{when(device.last_seen)}</Fact>
                       <Fact label="IP addresses">{device.ips.map((ip) => <span key={ip} className="block">{ip}</span>)}</Fact>
                     </dl></>
@@ -281,7 +292,7 @@ export function DevicesPage({ inv }: PageProps) {
             </motion.div>
           )}
         </AnimatePresence>
-        <p className="mt-3 text-[13px] text-ink-3">Scan asks each address on your home network who is there, and your DNS server for device names. Nothing is sent until you press it.</p>
+        <p className="mt-3 text-[13px] text-ink-3">A scan asks each address on your home network who is there, and your DNS server for device names. {cfg.auto_scan ? "It runs when you open this page and every two minutes while it stays open." : "It only runs when you press the button."}</p>
       </Pane>
 
       <Pane title="Devices">

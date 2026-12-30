@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snapshot } from "./api";
 import { Hardware, Overview, Power, SettingsPage, type PageId, type PageProps } from "./pages";
+import { speak, spoken } from "./lang";
 import { wear } from "./themes";
 
 /** A page's code is read when the pointer reaches its name, so the app opens without the maps and lists. */
@@ -47,7 +48,13 @@ function Update() {
   const [version, setVersion] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => void api.checkUpdate().then(setVersion, () => {}), []);
+  useEffect(() => {
+    const look = () => void api.checkUpdate().then(setVersion, () => {});
+    look();
+    // The window can stay open for days.
+    const id = setInterval(look, 4 * 3_600_000);
+    return () => clearInterval(id);
+  }, []);
   if (!version) return null;
   const install = () => {
     setBusy(true);
@@ -74,6 +81,17 @@ export function App() {
   useEffect(() => {
     if (cfg) wear(cfg.theme, cfg.glows);
   }, [cfg?.theme, String(cfg?.glows)]);
+
+  const [language, setLanguage] = useState(spoken);
+  useEffect(() => {
+    if (!cfg || cfg.language === spoken()) return;
+    localStorage.setItem("language", cfg.language);
+    void speak(cfg.language).then(() => {
+      setLanguage(spoken());
+      // Everything is drawn again, which would open the first tab.
+      setPlace((p) => (p.page === "settings" ? { page: "settings", part: "general" } : p));
+    });
+  }, [cfg?.language]);
 
   // Behind another window everything stays up to date, but nothing glides there.
   useEffect(() => {
@@ -121,7 +139,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <motion.div data-page={page} className="aurora flex h-full" initial={{ opacity: 0, scale: 0.985 }} animate={closing ? { opacity: 0, scale: 0.97 } : { opacity: 1, scale: 1 }} transition={{ duration: closing ? 0.12 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
+      <motion.div key={language} data-page={page} className="aurora flex h-full" initial={{ opacity: 0, scale: 0.985 }} animate={closing ? { opacity: 0, scale: 0.97 } : { opacity: 1, scale: 1 }} transition={{ duration: closing ? 0.12 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
         <aside data-tauri-drag-region className="flex w-56 shrink-0 flex-col border-r border-edge px-3 pb-4 pt-[18px]">
           <div data-tauri-drag-region className="mb-6 px-2"><WindowControls onClose={close} /></div>
           <nav aria-label="Sections" className="arrive -mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pt-1">

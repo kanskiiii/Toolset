@@ -5,6 +5,7 @@ import { api, bytes, duration, lastDiagnosis, usePolled, when, type Check, type 
 import type { PageProps } from "./pages";
 import { verdict } from "./verdict";
 import { Fact, Pane, Panel, Segments, Tabs } from "./ui";
+import { locale } from "./lang";
 
 export const STATES: Record<Check["state"], { word: string; tone: string; icon: LucideIcon }> = {
   bad: { word: "Needs attention", tone: "--bad", icon: OctagonAlert },
@@ -74,7 +75,7 @@ function Errors({ list }: { list: Problem[] | null }) {
             <button className="press flex w-full items-center gap-4 rounded-lg px-1 py-2.5 text-left" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
               <span className="w-14 shrink-0 text-right font-display text-[19px] font-semibold tabular-nums">{e.count}×</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{e.about ? `${e.about}: ` : ""}{e.meaning ?? (e.message || "Windows has no description for this one.")}</span>
+                <span translate={e.meaning || !e.message ? undefined : "no"} className="block truncate font-medium">{e.about ? `${e.about}: ` : ""}{e.meaning ?? (e.message || "Windows has no description for this one.")}</span>
                 <span className="block h-1 rounded-full" style={{ width: `${Math.max(1.5, (e.count / most) * 100)}%`, background: "var(--low)", margin: "5px 0" }} aria-hidden />
                 <span className="block truncate text-[13px] text-ink-3">{e.source}, number {e.id}</span>
               </span>
@@ -84,7 +85,7 @@ function Errors({ list }: { list: Problem[] | null }) {
               {open === i && (
                 <motion.div className="overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }}>
                   <div className="selectable mb-3 ml-[76px] max-w-[78ch] rounded-xl px-4 py-3" style={{ background: "var(--well)" }}>
-                    <p className="break-words">{e.message || "Windows has no description for this one."}</p>
+                    <p translate={e.message ? "no" : undefined} className="break-words">{e.message || "Windows has no description for this one."}</p>
                     <p className="mt-2 text-[13px] text-ink-3">First in these 7 days {when(e.first)}, last {when(e.last)}</p>
                   </div>
                 </motion.div>
@@ -161,7 +162,7 @@ function SystemTab({ d, uptime }: { d: Diagnosis; uptime: number | null }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Pane title="Windows"><dl>
           <Fact label="Edition">{w.name ?? "–"}</Fact><Fact label="Version">{w.version ?? "–"}</Fact><Fact label="Build">{w.build ?? "–"}</Fact>
-          <Fact label="Installed">{w.installed ? new Date(w.installed).toLocaleDateString(undefined, { dateStyle: "long" }) : "–"}</Fact><Fact label="On for">{uptime == null ? "–" : duration(uptime)}</Fact>
+          <Fact label="Installed">{w.installed ? new Date(w.installed).toLocaleDateString(locale(), { dateStyle: "long" }) : "–"}</Fact><Fact label="On for">{uptime == null ? "–" : duration(uptime)}</Fact>
         </dl></Pane>
         <Pane title="Installed updates">
           {d.updates.length ? <dl>{d.updates.map((u) => <Fact key={u.id} label={`${u.id}, ${u.kind.toLowerCase()}`}>{u.date ?? "–"}</Fact>)}</dl> : <p className="text-ink-2">Windows listed none.</p>}
@@ -199,7 +200,7 @@ export function DiagnosticsPage({ s, part }: PageProps) {
             <p className="mt-1 min-h-11 max-w-[56ch] text-ink-2">{error ?? (now ? `${now.name}: ${now.title}` : "Looks at heat, drives, crashes, services, updates and protection. It only reads, and nothing leaves this PC.")}</p>
             <div className="mt-3 flex flex-wrap items-center gap-4">
               <button className="button main press flex items-center gap-2" style={{ "--tone": "#0f9f8f" } as CSSProperties} disabled={busy} onClick={check}><RefreshCw size={15} aria-hidden />{busy ? "Checking…" : "Check again"}</button>
-              {d && <span className="text-[13px] text-ink-3">Checked at {new Date(d.at).toLocaleTimeString()}</span>}
+              {d && <span className="text-[13px] text-ink-3">Checked at {new Date(d.at).toLocaleTimeString(locale())}</span>}
             </div>
           </div>
         </div>

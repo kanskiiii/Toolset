@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
+import { fixed, locale, type Language } from "./lang";
 
 export type Source = "measured" | "estimated" | "unavailable";
 export interface Reading { value: number | null; source: Source; reason: string | null }
@@ -142,6 +143,7 @@ export interface Space { drive: string; used: number; root: Block; path: [number
 export interface Ending { ending: string; about: string; size: number; files: number }
 export interface LightStatus { looked: boolean; devices: { id: string; name: string; about: string; lights: number; through: "board" | "windows" | "openrgb"; ready: boolean }[]; board: string | null; openrgb: boolean; problem: string | null }
 export interface Settings {
+  language: Language; auto_scan: boolean;
   theme: ThemeId; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
   start_core_temp: boolean; check_updates: boolean; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
   warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number;
@@ -156,7 +158,7 @@ export const api = {
   diagnose: () => invoke<Diagnosis>("get_diagnosis").then((d) => (diagnosis = d)),
   openTool: (name: string) => invoke<void>("open_tool", { name }),
   makeReport: (sections: string[], days: Days) => invoke<Report>("make_report", { sections, ...days }),
-  saveReport: (format: string) => invoke<string>("save_report", { format }),
+  saveReport: (format: string, words: Record<string, string>) => invoke<string>("save_report", { format, words }),
   showReport: () => invoke<void>("show_report"),
   history: (rangeMs: number, end?: number) => invoke<History>("get_history", { rangeMs, end }),
   energy: () => invoke<EnergyPeriods>("get_energy"),
@@ -260,19 +262,19 @@ export const daysAgo = (n: number) => {
   return d.toLocaleDateString("sv");
 };
 
-export const watts = (v: number | null | undefined) => (v == null ? "–" : `${v < 100 ? v.toFixed(1) : Math.round(v)} W`);
+export const watts = (v: number | null | undefined) => (v == null ? "–" : `${v < 100 ? fixed(v, 1) : Math.round(v)} W`);
 export const percent = (v: number | null | undefined) => (v == null ? "–" : `${Math.round(v)}%`);
 export const degrees = (v: number | null | undefined) => (v == null ? "–" : `${Math.round(v)} °C`);
-export const energy = (wh: number) => (wh < 1000 ? `${wh.toFixed(wh < 10 ? 2 : 1)} Wh` : `${(wh / 1000).toFixed(2)} kWh`);
+export const energy = (wh: number) => (wh < 1000 ? `${fixed(wh, wh < 10 ? 2 : 1)} Wh` : `${fixed(wh / 1000, 2)} kWh`);
 export function bytes(v: number | null | undefined) {
   if (v == null) return "–";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
   while (v >= 1024 && i < 4) (v /= 1024), i++;
-  return `${i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return `${i === 0 || v >= 100 ? Math.round(v) : fixed(v, 1)} ${units[i]}`;
 }
 export const speed = (v: number | null | undefined) => (v == null ? "–" : `${bytes(v)}/s`);
-export const when = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export const when = (t: number) => new Date(t).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export function duration(secs: number) {
   const d = Math.floor(secs / 86400), h = Math.floor(secs / 3600) % 24, m = Math.floor(secs / 60) % 60;
   return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min` : `${Math.round(secs)} s`;
@@ -281,7 +283,7 @@ export function money(wh: number, s: Settings) {
   if (s.price_per_kwh == null) return null;
   const cost = (wh / 1000) * s.price_per_kwh;
   // Below a grosz or cent, two decimals would read as free.
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: s.currency, maximumFractionDigits: cost < 0.01 ? 4 : 2 }).format(cost);
+  return new Intl.NumberFormat(locale(), { style: "currency", currency: s.currency, maximumFractionDigits: cost < 0.01 ? 4 : 2 }).format(cost);
 }
 
 /** Warnings that have held for ten seconds, so a short spike does not raise one. */
