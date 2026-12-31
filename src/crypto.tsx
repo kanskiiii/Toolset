@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Coins, Globe, Layers, Star, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import { api, usePolled, type Coin, type Settings } from "./api";
 import { fixed, locale } from "./lang";
 import { SortHead } from "./network";
 import type { PageProps } from "./pages";
-import { AppMark, Fact, Pane, Segments, Stat } from "./ui";
+import { AppMark, Fact, Pane, Segments, Shade, Stat } from "./ui";
 
 const PAGE = 100;
 /** Small coins cost a tiny part of a cent, so they get as many digits as they need. */
@@ -30,9 +30,11 @@ function Change({ v }: { v: number | null }) {
 }
 
 function Line({ points }: { points: number[] | null }) {
+  const id = useId();
   if (!points || points.length < 2) return null;
   const low = Math.min(...points), span = Math.max(...points) - low || 1, up = points.at(-1)! >= points[0];
-  return <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-28" aria-hidden><polyline points={points.map((p, i) => `${((i / (points.length - 1)) * 100).toFixed(1)},${(28 - ((p - low) / span) * 26).toFixed(1)}`).join(" ")} fill="none" stroke={`var(${up ? "--good" : "--bad"})`} strokeWidth="1.8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg>;
+  const tone = `var(${up ? "--good" : "--bad"})`;
+  return <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-28 overflow-visible" aria-hidden><Shade id={id} tone={tone} /><polyline className="trace" style={{ "--tone": tone } as CSSProperties} points={points.map((p, i) => `${((i / (points.length - 1)) * 100).toFixed(1)},${(28 - ((p - low) / span) * 26).toFixed(1)}`).join(" ")} fill="none" stroke={`url(#${id}line)`} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 const SPANS = [{ label: "Day", ms: 1 }, { label: "Week", ms: 7 }, { label: "Month", ms: 30 }, { label: "3 months", ms: 90 }, { label: "Year", ms: 365 }];
@@ -63,8 +65,8 @@ function Graph({ coin, cfg }: { coin: Coin; cfg: Settings }) {
         {drawn ? (
           <div className="absolute inset-0" onPointerMove={move} onPointerLeave={() => setAt(null)} role="img" aria-label={`Price of ${coin.name}: lowest ${price(drawn.low, cfg)}, highest ${price(drawn.high, cfg)}`}>
             <svg key={`${coin.id} ${days}`} viewBox="0 0 100 100" preserveAspectRatio="none" className="reveal size-full" aria-hidden>
-              <defs><linearGradient id="coin" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={tone} stopOpacity="0.38" /><stop offset="1" stopColor={tone} stopOpacity="0" /></linearGradient></defs>
-              <polygon points={`0,100 ${drawn.line} 100,100`} fill="url(#coin)" /><polyline points={drawn.line} fill="none" stroke={tone} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              <Shade id="coin" tone={tone} />
+              <polygon points={`0,100 ${drawn.line} 100,100`} fill="url(#coinarea)" /><polyline className="trace" style={{ "--tone": tone } as CSSProperties} points={drawn.line} fill="none" stroke="url(#coinline)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             </svg>
             {told && <><span className="absolute inset-y-0 w-px" style={{ left: `${drawn.spot(told)[0]}%`, background: "var(--ink-3)" }} aria-hidden /><span className="absolute size-3 rounded-full" style={{ left: `${drawn.spot(told)[0]}%`, top: `${drawn.spot(told)[1]}%`, margin: "-6px 0 0 -6px", background: tone, boxShadow: "0 0 0 2px var(--solid)" }} aria-hidden /></>}
           </div>

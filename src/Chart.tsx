@@ -1,8 +1,9 @@
 import { Table2, ChartLine } from "lucide-react";
-import { memo, useMemo, useState } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { memo, useId, useMemo, useState, type CSSProperties } from "react";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { MIN, type History, type Point } from "./api";
 import { locale, t } from "./lang";
+import { Shade } from "./ui";
 
 export interface Series { key: Exclude<keyof Point, "t">; name: string; color: string; wash?: boolean }
 
@@ -15,7 +16,7 @@ type ChartProps = {
 };
 
 function Lines({ history, rangeMs, end, series, format, height = 240, max, limit }: ChartProps) {
-  const [table, setTable] = useState(false);
+  const [table, setTable] = useState(false), id = useId();
   // A stretch with no recording is left open instead of being joined by a line. From before a restart there is only
   // one reading every ten seconds.
   const data = useMemo(() => {
@@ -41,12 +42,15 @@ function Lines({ history, rangeMs, end, series, format, height = 240, max, limit
   const from = Math.max(now - rangeMs, Math.min(history.points[0].t, now - rangeMs / 30));
   const shown = now - from;
   const top = Math.max(...history.points.flatMap((p) => series.map((s) => p[s.key] ?? 0)));
+  // Only where the recording still goes on.
+  const newest = end == null && now - history.points.at(-1)!.t < Math.max(history.bucket_ms * 2.5, 25_000) ? history.points.at(-1)! : null;
+  const hue = (s: Series) => <span className="hue shrink-0" style={{ "--tone": s.color } as CSSProperties} aria-hidden />;
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
         <ul className="flex flex-wrap gap-x-5 text-[13px] text-ink-2">
           {series.length > 1 && series.map((s) => (
-            <li key={s.key} className="flex items-center gap-2"><span className="h-0.5 w-4 rounded" style={{ background: s.color }} aria-hidden />{s.name}</li>
+            <li key={s.key} className="flex items-center gap-2">{hue(s)}{s.name}</li>
           ))}
         </ul>
         <button className="screen-only press rounded-lg p-1.5 text-ink-3 hover:text-ink" onClick={() => setTable(!table)} aria-label={table ? "Show as chart" : "Show as table"} title={table ? "Show as chart" : "Show as table"}>
@@ -68,19 +72,20 @@ function Lines({ history, rangeMs, end, series, format, height = 240, max, limit
         </div>
       ) : (
         <div key={rangeMs} className="reveal"><ResponsiveContainer width="100%" height={height}>
-          <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} accessibilityLayer>
-            <CartesianGrid vertical={false} stroke="var(--edge)" />
+          <ComposedChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: 0 }} accessibilityLayer>
+            {series.map((s) => <Shade key={s.key} id={id + s.key} tone={s.color} />)}
+            <CartesianGrid vertical={false} stroke="var(--edge)" strokeDasharray="2 6" strokeLinecap="round" />
             <XAxis dataKey="t" type="number" domain={[from, now]} allowDataOverflow tickFormatter={(t) => clock(t, shown)} tick={{ fill: "var(--ink-3)", fontSize: 12 }} axisLine={false} tickLine={false} tickCount={6} minTickGap={50} />
             <YAxis width={62} domain={[0, max ?? "auto"]} tickFormatter={(v) => t(format(v))} tick={{ fill: "var(--ink-3)", fontSize: 12 }} axisLine={false} tickLine={false} tickCount={5} />
             <Tooltip
               isAnimationActive={false}
-              cursor={{ stroke: "var(--ink-3)" }}
+              cursor={{ stroke: "var(--ink-3)", strokeDasharray: "3 4" }}
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
-                  <div className="rounded-xl px-3 py-2 text-[13px]" style={{ background: "var(--solid)", boxShadow: "0 0 0 1px var(--edge), var(--drop)" }}>
+                  <div className="rounded-2xl px-4 py-2.5 text-[13px]" style={{ background: "var(--solid)", boxShadow: "0 0 0 1px var(--edge), var(--drop)" }}>
                     <p className="mb-1 text-ink-3">{clock(Number(label), rangeMs)}</p>
                     {series.map((s) => (
-                      <p key={s.key} className="flex items-center gap-2"><span className="h-0.5 w-3 rounded" style={{ background: s.color }} /><span className="text-ink-2">{s.name}</span><span className="ml-auto pl-3 tabular-nums">{format((payload[0].payload as Point)[s.key] ?? null)}</span></p>
+                      <p key={s.key} className="flex items-center gap-2">{hue(s)}<span className="text-ink-2">{s.name}</span><span className="ml-auto pl-3 font-semibold tabular-nums">{format((payload[0].payload as Point)[s.key] ?? null)}</span></p>
                     ))}
                   </div>
                 ) : null
@@ -89,11 +94,11 @@ function Lines({ history, rangeMs, end, series, format, height = 240, max, limit
             {limit && top > limit.value * 0.6 && (
               <ReferenceLine y={limit.value} stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: t(`${limit.name} ${format(limit.value)}`), position: "insideTopRight", fill: "var(--ink-2)", fontSize: 12 }} />
             )}
-            {series.map((s) =>
-              s.wash
-                ? <Area key={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={s.color} fillOpacity={0.1} strokeWidth={2} dot={false} isAnimationActive={false} />
-                : <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} strokeLinecap="round" dot={false} isAnimationActive={false} />,
-            )}
+            {series.map((s) => {
+              const look = { dataKey: s.key, name: s.name, className: "trace", style: { "--tone": s.color } as CSSProperties, type: "monotone" as const, stroke: `url(#${id}${s.key}line)`, strokeWidth: 2.5, strokeLinecap: "round" as const, dot: false, activeDot: { r: 5, fill: s.color, stroke: "#fff", strokeWidth: 2 }, isAnimationActive: false };
+              return s.wash ? <Area key={s.key} {...look} fill={`url(#${id}${s.key}area)`} fillOpacity={1} /> : <Line key={s.key} {...look} />;
+            })}
+            {newest && series.map((s) => newest[s.key] != null && <ReferenceDot key={s.key} x={newest.t} y={newest[s.key]!} ifOverflow="visible" shape={({ cx, cy }: { cx?: number; cy?: number }) => <g className="newest" style={{ "--tone": s.color } as CSSProperties}><circle cx={cx} cy={cy} r="9" /><circle cx={cx} cy={cy} r="4" /></g>} />)}
           </ComposedChart>
         </ResponsiveContainer></div>
       )}

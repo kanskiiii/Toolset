@@ -1,5 +1,16 @@
 # What is new
 
+## 0.8.2
+
+**New**
+- **Snowfall theme**: dark, with falling snow and snow on the panels. Roll a snowball along a card and it grows, stack three and you have a snowman to carry around, or to throw
+
+**Better**
+- **Charts and small graphs** match the new bars: smooth glowing lines that get brighter towards now, and fills that fade out
+- **A beating dot** in live charts shows the newest reading
+- **Crypto prices, the bill and the traffic pipes** have the new colours too
+- **The power bar** no longer shows a thin dark line between its colours on enlarged screens
+
 ## 0.8.1
 
 **Better**

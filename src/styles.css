@@ -75,7 +75,7 @@
 [data-theme="reef"] { --night: rgb(4 25 32 / 0.97); --glow: 54%; --solid: #07343c; --pane: rgb(3 26 32 / 0.8); --well: rgb(0 12 16 / 0.52); --ink-2: #dcf3f2; --ink-3: #bfdfdf; --accent: #22c7b0; --l1: #0077b0; --l2: #00a98f; --l3: #1f8f4e; }
 [data-theme="neon"] { --night: rgb(12 3 28 / 0.98); --glow: 66%; --solid: #240a45; --pane: rgb(12 3 28 / 0.84); --edge: rgb(0 229 255 / 0.32); --shine: rgb(0 229 255 / 0.4); --well: rgb(3 0 12 / 0.6); --ink-2: #ecdcff; --ink-3: #d6c0f2; --accent: #ff3dc8; --l1: #0091ff; --l2: #ff1fa8; --l3: #6a1bff; }
 /* Space. The panes are nearly solid, so text never competes with what moves behind them. */
-[data-theme="nebula"], [data-theme="galaxy"], [data-theme="hole"], [data-theme="eclipse"], [data-theme="planet"], [data-theme="polar"], [data-theme="warp"], [data-theme="wave"] { --night: #03030a; --glow: 0%; --pane-raised: rgb(255 255 255 / 0.11); --well: rgb(0 0 0 / 0.52); --edge: rgb(255 255 255 / 0.2); --shine: rgb(255 255 255 / 0.3); --drop: 0 18px 40px -18px rgb(0 0 0 / 0.95); }
+[data-theme="nebula"], [data-theme="galaxy"], [data-theme="hole"], [data-theme="eclipse"], [data-theme="planet"], [data-theme="polar"], [data-theme="warp"], [data-theme="wave"], [data-theme="snow"] { --night: #03030a; --glow: 0%; --pane-raised: rgb(255 255 255 / 0.11); --well: rgb(0 0 0 / 0.52); --edge: rgb(255 255 255 / 0.2); --shine: rgb(255 255 255 / 0.3); --drop: 0 18px 40px -18px rgb(0 0 0 / 0.95); }
 [data-theme="nebula"] { --solid: #171033; --pane: rgb(14 9 36 / 0.88); --ink-2: #e8e2fb; --ink-3: #d0c8ea; --accent: #c06bff; --l1: #3b34ff; --l2: #ff3f9e; --l3: #7a2ae0; }
 [data-theme="galaxy"] { --solid: #101832; --pane: rgb(8 13 32 / 0.88); --ink-2: #e2e8fb; --ink-3: #c8d1ea; --accent: #7f9bff; --l1: #4b6bff; --l2: #ffc38a; --l3: #2a3a9a; }
 [data-theme="hole"] { --solid: #1d1210; --pane: rgb(17 10 9 / 0.88); --ink-2: #f6e8e0; --ink-3: #dfcbc0; --accent: #ff9248; --l1: #e0461a; --l2: #ffc070; --l3: #6a2210; }
@@ -84,6 +84,8 @@
 [data-theme="polar"] { --solid: #0a1f24; --pane: rgb(4 16 22 / 0.88); --ink-2: #dcf5ee; --ink-3: #bfe0d6; --accent: #35dba4; --l1: #1fe0a0; --l2: #7a5cff; --l3: #0a5a7a; }
 [data-theme="warp"] { --solid: #0f1830; --pane: rgb(6 11 26 / 0.88); --ink-2: #e2ecfb; --ink-3: #c6d4ea; --accent: #6bb6ff; --l1: #4fa8ff; --l2: #c79bff; --l3: #1a3a7a; }
 [data-theme="wave"] { --solid: #260f3c; --pane: rgb(20 7 34 / 0.88); --edge: rgb(255 140 210 / 0.26); --ink-2: #f8e2f5; --ink-3: #e2c6e2; --accent: #ff6fbe; --l1: #ff4fa8; --l2: #7a35e8; --l3: #3a1a8a; }
+[data-theme] { --cap: none; }
+[data-theme="snow"] { --sky: 1; --cap: url("./snow-cap.svg") 0 0 / 720px 16px repeat-x; --solid: #111a2e; --pane: rgb(9 13 25 / 0.95); --edge: rgb(190 220 255 / 0.24); --ink-2: #e4effc; --ink-3: #c9daee; --accent: #7cc4ff; --l1: #58b4ff; --l2: #ff5a4d; --l3: #2f9f78; }
 [data-theme="mono"] { --night: #17181b; --glow: 26%; --solid: #26282d; --pane: rgb(28 30 34 / 0.9); --well: rgb(0 0 0 / 0.36); --ink-2: #e2e4e9; --ink-3: #c6c9d1; --accent: #a9b4c8; --l1: #5a6373; --l2: #474c57; --l3: #6b7280; }
 [data-theme="sakura"] { --night: rgb(255 233 241 / 0.98); --glow: 44%; --solid: #fffafc; --edge: rgb(140 30 84 / 0.2); --drop: 0 18px 38px -24px rgb(140 30 84 / 0.5); --well: rgb(140 30 84 / 0.08); --ink: #35091f; --ink-2: #5c2440; --ink-3: #713653; --accent: #c9276f; --l1: #ff9ac4; --l2: #ffb38a; --l3: #c9a0ff; }
 /* Made from the three colours the user picks. Lightness is fixed and colour is limited, so text stays readable over any choice. */
@@ -145,7 +147,7 @@ h1, h2 { font-family: var(--font-display); }
 .pane {
   border-radius: 20px;
   --spot-light: radial-gradient(420px circle at var(--mx, -500px) var(--my, -500px), color-mix(in srgb, var(--accent) var(--spot), transparent), transparent);
-  background: var(--spot-light), linear-gradient(168deg, var(--pane-raised), transparent 34%), var(--pane);
+  background: var(--cap, none), var(--spot-light), linear-gradient(168deg, var(--pane-raised), transparent 34%), var(--pane);
   transition: --spot 0.35s;
   box-shadow: inset 0 1px 0 var(--shine), inset 0 0 0 1px var(--edge), var(--drop);
 }
@@ -162,7 +164,7 @@ h1, h2 { font-family: var(--font-display); }
 /* Every bar and ring runs from a deeper to a lighter neighbour of its colour. Yellow leans to orange and green to teal, so none turns muddy.
    Without these newer colour functions they stay in one colour. */
 @supports (color: oklch(from red calc(l + sign(h)) c h)) {
-  .part, .meter, .life, .slider, .hue, .core {
+  .part, .meter, .life, .slider, .hue, .core, .shade, .stream, .bill-day {
     --deep: oklch(from var(--tone) calc(l - 0.13) c calc(h - 24 * sign((h - 120) * (h - 272))));
     --lit: oklch(from var(--tone) calc(l + 0.09) c calc(h + 14 * sign((h - 120) * (h - 272))));
   }
@@ -170,6 +172,8 @@ h1, h2 { font-family: var(--font-display); }
 /* One tube: each colour runs into the next one, so there is no edge between them. */
 .rail { position: relative; display: flex; height: 46px; padding: 4px; border-radius: 23px; contain: layout; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge), 0 8px 26px -12px var(--cpu); }
 .rail > .part { flex: 1 1 0; min-width: 0; display: flex; align-items: center; padding-left: 14px; overflow: hidden; container-type: inline-size; background: linear-gradient(90deg in oklch, var(--tone), var(--tone) max(25%, 100% - 110px), var(--next, var(--lit, var(--tone)))); transition: flex-grow 0.5s steps(10), filter 0.2s; }
+/* One pixel over its neighbour: on a screen at 125 or 150% their edges fall between pixels, and the dark tube shone through as a line. */
+.rail > .part + .part { margin-left: -1px; }
 .rail > .part:first-child { border-radius: 19px 0 0 19px; background-image: linear-gradient(90deg in oklch, var(--deep, var(--tone)), var(--tone) max(25%, 100% - 110px), var(--next, var(--lit, var(--tone)))); }
 .rail > .part:nth-last-child(2) { border-radius: 0 19px 19px 0; }
 .rail > .part:first-child:nth-last-child(2) { border-radius: 19px; }
@@ -254,8 +258,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 .part-tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 16px; color: var(--ink-2); min-width: 0; }
 .part-tab:hover, .part-tab[aria-selected="true"] { color: var(--ink); }
 .life circle { fill: none; stroke-width: 8; }
-.life .from { stop-color: var(--lit, var(--tone)); }
-.life .to { stop-color: var(--deep, var(--tone)); }
+.life .from, .shade .from { stop-color: var(--lit, var(--tone)); }
+.life .to, .shade .to { stop-color: var(--deep, var(--tone)); }
 .life .tip { transform-origin: 46px 46px; rotate: var(--turn); animation: tip-in 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 .life .tip circle { fill: #fff; filter: drop-shadow(0 0 3px #fff); }
 @keyframes tip-in { from { rotate: 0turn; } }
@@ -290,6 +294,13 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 /* From below when the new section is further down the list, from above when it is higher up. */
 @keyframes settle { from { opacity: 0; transform: translateY(calc(var(--way, 1) * 26px)) scale(0.955); } }
 /* A chart is uncovered from old to new */
+/* Graphs: a soft light under each line, and a dot that beats where the recording is now. */
+.trace { filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--tone) 50%, transparent)); }
+.newest circle { fill: var(--tone); }
+.newest circle:first-child { opacity: 0.3; animation: newest 1.6s steps(16) infinite alternate; }
+.newest circle:last-child { stroke: #fff; stroke-width: 1.5; }
+@keyframes newest { from { opacity: 0.12; } to { opacity: 0.5; } }
+.resting .newest circle { animation-play-state: paused; }
 .reveal { animation: reveal 0.75s cubic-bezier(0.4, 0, 0.1, 1); }
 @keyframes reveal { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
 
@@ -360,7 +371,7 @@ tbody tr.row:hover { background: color-mix(in srgb, var(--accent) 14%, transpare
 .layer[aria-checked="false"] .tile { filter: saturate(0.35); }
 
 /* A pane washed in the colour of what it shows */
-.tint { background: var(--spot-light), linear-gradient(160deg, color-mix(in oklab, var(--tone) 30%, var(--pane-raised)), color-mix(in oklab, var(--tone) 9%, transparent) 70%), var(--pane); }
+.tint { background: var(--cap, none), var(--spot-light), linear-gradient(160deg, color-mix(in oklab, var(--tone) 30%, var(--pane-raised)), color-mix(in oklab, var(--tone) 9%, transparent) 70%), var(--pane); }
 .lift { transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 0.25s, --spot 0.35s; }
 .lift:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 var(--shine), inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 75%, var(--edge)), var(--drop); }
 .lift:active { transform: scale(0.985); }
@@ -384,6 +395,7 @@ tbody tr.row:hover { background: color-mix(in srgb, var(--accent) 14%, transpare
   aside, main > header, .screen-only, [role="status"] { display: none !important; }
   .aurora, main, main > div, main > div > div, .page > div { display: block !important; height: auto !important; max-width: none !important; padding: 0 !important; overflow: visible !important; background: none !important; transform: none !important; opacity: 1 !important; }
   .page > *, .reveal { animation: none !important; }
+  .trace { filter: none; }
   .paper { overflow: visible; padding: 26px 0 0; border-radius: 0; box-shadow: none; }
   .paper :is(.recharts-responsive-container, .recharts-responsive-container > div, .recharts-wrapper, svg.recharts-surface) { width: 100% !important; height: auto !important; min-width: 0 !important; overflow: visible !important; }
   .paper tr, .paper .keep { break-inside: avoid; }
@@ -454,7 +466,7 @@ tbody tr.row:hover { background: color-mix(in srgb, var(--accent) 14%, transpare
 .flow-end { display: grid; justify-items: center; gap: 9px; width: 104px; font-weight: 550; }
 .flow-end svg { box-sizing: content-box; padding: 21px; border-radius: 26px; color: #fff; background: linear-gradient(160deg, oklch(from var(--tone) 0.6 c h), oklch(from var(--tone) 0.4 c h)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 10px 26px -10px var(--tone); }
 .stream { position: relative; display: block; height: 14px; margin-top: 9px; overflow: hidden; border-radius: 7px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
-.stream i { position: absolute; inset: 3px 0 3px 0; width: calc(100% + 48px); opacity: var(--strength); transition: opacity 0.6s steps(6); background: repeating-linear-gradient(90deg, transparent 0 14px, var(--tone) 34px 44px, transparent 48px); }
+.stream i { position: absolute; inset: 3px 0 3px 0; width: calc(100% + 48px); opacity: var(--strength); transition: opacity 0.6s steps(6); background: repeating-linear-gradient(90deg, transparent 0 14px, var(--deep, var(--tone)) 24px, var(--lit, var(--tone)) 42px 45px, transparent 48px); }
 
 .more summary { display: flex; align-items: center; gap: 7px; width: fit-content; color: var(--ink-2); cursor: pointer; list-style: none; border-radius: 8px; }
 .more summary::before { content: ""; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid currentColor; border-width: 0 1.7px 1.7px 0; transform: rotate(-45deg); transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
@@ -622,11 +634,11 @@ button.ends[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 /* The bill is a till receipt: paper in every theme, torn off at the bottom. */
 .receipt { align-self: start; padding: 26px 24px 38px; color: #23222e; background: linear-gradient(178deg, #ffffff, #eceef5); filter: drop-shadow(0 18px 24px rgb(0 0 0 / 0.35)); --tooth: 9px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%; animation: print 0.6s cubic-bezier(0.2, 0.9, 0.3, 1); transform-origin: top; }
 @keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-14px); } to { clip-path: inset(0 0 0 0); } }
-.bill-day { border-radius: 5px; }
-.bill-day i { display: block; width: 100%; border-radius: 4px 4px 1px 1px; background: linear-gradient(180deg, color-mix(in oklab, var(--rest) 80%, #fff), var(--rest)); transition: height 0.5s var(--springy), filter 0.15s; }
+.bill-day { --tone: var(--rest); border-radius: 5px; }
+.bill-day[data-today="true"] { --tone: var(--accent); }
+.bill-day i { display: block; width: 100%; border-radius: 5px 5px 1px 1px; background: linear-gradient(0deg, var(--deep, var(--tone)), var(--lit, var(--tone))); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5); transition: height 0.5s var(--springy), filter 0.15s; }
 .bill-day:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .bill-day:hover i { filter: brightness(1.25); }
-.bill-day[data-today="true"] i { background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 80%, #fff), var(--accent)); }
 
 /* The cooler's glass, and small ones to choose from */
 .cooler { position: relative; width: min(100%, 320px); aspect-ratio: 1; margin: 0 auto; border-radius: 13%; overflow: hidden; background: #000; box-shadow: 0 0 0 7px #15161c, 0 0 0 8px rgb(255 255 255 / 0.28), 0 26px 44px -16px rgb(0 0 0 / 0.75); touch-action: none; transition: border-radius 0.4s var(--springy); }
@@ -720,7 +732,14 @@ button.ends[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .sky ~ .pane { --pane: rgb(0 0 0 / 0.5); }
 .sky ~ .side { background: linear-gradient(90deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.58)); }
 .sky ~ main > header { background: linear-gradient(rgb(0 0 0 / 0.75), transparent); }
-@media print { .sky { display: none !important; } }
+.sky ~ .side:where([data-theme="snow"] *) { background: linear-gradient(90deg, rgb(4 7 16 / 0.5), rgb(4 7 16 / 0.34)); }
+[data-theme="snow"] main > header { background: none; }
+/* The balls and snowmen lie over the page but let every click through. The game looks itself whether one was hit. */
+.snow-front { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+[data-snow="over"], [data-snow="over"] * { cursor: grab !important; }
+[data-snow="held"], [data-snow="held"] * { cursor: grabbing !important; user-select: none; }
+[data-theme="snow"] > .theme-preview > .pane { max-width: 230px; }
+@media print { .pane { --cap: none; } .sky, .snow-front { display: none !important; } }
 
 /* Panes further down rise as they come into view. The browser does this by itself, without a script. */
 @supports (animation-timeline: view()) {

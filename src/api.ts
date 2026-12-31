@@ -137,7 +137,7 @@ export interface Diagnosis {
 export interface ReportTable { title: string | null; columns: string[]; units: string[]; rows: { text: string; value?: number }[][] }
 export interface Section { id: string; title: string; note: string | null; tables: ReportTable[]; history: History | null }
 export interface Report { computer: string | null; made: number; from: string; to: string; sections: Section[] }
-export type ThemeId = "dark" | "midnight" | "ember" | "reef" | "neon" | "mono" | "nebula" | "galaxy" | "hole" | "eclipse" | "planet" | "polar" | "warp" | "wave" | "light" | "sakura" | "own" | "own-light";
+export type ThemeId = "snow" | "dark" | "midnight" | "ember" | "reef" | "neon" | "mono" | "nebula" | "galaxy" | "hole" | "eclipse" | "planet" | "polar" | "warp" | "wave" | "light" | "sakura" | "own" | "own-light";
 /** The user's three light colours, as #rrggbb. */
 export type Glows = [string, string, string];
 export type Effect = "off" | "steady" | "breathing" | "flashing" | "double_flash" | "heartbeat" | "cycle" | "random" | "spin" | "rainbow" | "flow" | "waves" | "comet" | "chase" | "wipe" | "twinkle" | "fire" | "temperature" | "load";

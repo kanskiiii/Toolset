@@ -6,6 +6,7 @@ import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snap
 import { Hardware, Overview, Power, SettingsPage, type PageId, type PageProps } from "./pages";
 import { speak, spoken } from "./lang";
 import { useGlass } from "./ui";
+import { Snow, SnowTools } from "./snow";
 import { Sky, wear } from "./themes";
 
 /** A page's code is read when the pointer reaches its name, so the app opens without the maps and lists. */
@@ -163,6 +164,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <motion.div key={language} data-page={page} data-side={right ? "right" : "left"} className={`aurora flex h-full ${right ? "flex-row-reverse" : ""}`} initial={{ opacity: 0, scale: 0.985 }} animate={closing ? { opacity: 0, scale: 0.97 } : { opacity: 1, scale: 1 }} transition={{ duration: closing ? 0.12 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
         <Sky page={page} />
+        <Snow />
         <aside data-tauri-drag-region className={`side flex w-56 shrink-0 flex-col border-edge px-3 pb-4 pt-[18px] ${right ? "border-l" : "border-r"}`}>
           <div data-tauri-drag-region className="mb-6 px-2"><WindowControls onClose={close} /></div>
           <nav aria-label="Sections" className="arrive sections relative -mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pt-1" {...row}>
@@ -184,7 +186,7 @@ export function App() {
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">
-          <header data-tauri-drag-region className="flex h-14 shrink-0 items-center px-7"><h1 key={page} data-tauri-drag-region className="title mx-auto w-full max-w-[1180px] text-[19px] font-semibold">{name}</h1></header>
+          <header data-tauri-drag-region className="flex h-14 shrink-0 items-center px-7"><div data-tauri-drag-region className="mx-auto flex w-full max-w-[1180px] items-center gap-4"><h1 key={page} data-tauri-drag-region className="title flex-1 text-[19px] font-semibold">{name}</h1><SnowTools /></div></header>
           <div key={page} className="min-h-0 flex-1 overflow-y-auto px-7 pb-8">
             <div className="mx-auto max-w-[1180px]">
               <AnimatePresence initial={false}>

@@ -2,6 +2,7 @@ import { Dices, Moon, Sun } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Glows, ThemeId } from "./api";
 import type { SceneId } from "./scenes";
+import { SnowPreview } from "./snow";
 
 const THEMES: { id: ThemeId; name: string; about: string }[] = [
   { id: "dark", name: "Aurora", about: "Each section has its own colours" },
@@ -13,6 +14,7 @@ const THEMES: { id: ThemeId; name: string; about: string }[] = [
   { id: "light", name: "Daylight", about: "Light, with soft colour" },
   { id: "sakura", name: "Sakura", about: "Light pink" },
 ];
+const SNOW: { id: ThemeId; name: string; about: string }[] = [{ id: "snow", name: "Snowfall", about: "Roll snowballs along the cards, stack three and carry the snowman anywhere" }];
 const SPACE: { id: ThemeId; name: string; about: string }[] = [
   { id: "nebula", name: "Nebula", about: "Drifting clouds of gas and stars" },
   { id: "galaxy", name: "Galaxy", about: "A spiral that slowly turns" },
@@ -105,7 +107,7 @@ function spread(from: Element, change: () => void) {
   );
 }
 
-const ALL = [...SPACE, ...THEMES];
+const ALL = [...SNOW, ...SPACE, ...THEMES];
 type Save = (change: { theme: ThemeId; glows?: Glows }) => Promise<string | null>;
 const LIGHTS = ["Left light", "Right light", "Bottom light"];
 function Own({ value, glows, save }: { value: ThemeId; glows: Glows; save: Save }) {
@@ -167,12 +169,13 @@ export function Themes({ value, glows, save }: { value: ThemeId; glows: Glows; s
     <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-3 lg:grid-cols-4" onKeyDown={move}>
       {ALL.map((t) => (
         <Fragment key={t.id}>
+        {t === SNOW[0] && <h3 className="col-span-full pt-1 text-[13px] text-ink-2">Winter, with snow to play with</h3>}
         {t === SPACE[0] && <h3 className="col-span-full pt-1 text-[13px] text-ink-2">Space, with a moving sky behind the glass</h3>}
         {t === THEMES[0] && <h3 className="col-span-full pt-3 text-[13px] text-ink-2">Calm colours</h3>}
-        <button id={`theme-${t.id}`} role="radio" aria-checked={t.id === value} tabIndex={t.id === reach ? 0 : -1} className="theme press" onClick={(e) => pick(t.id, e.currentTarget)}>
+        <button id={`theme-${t.id}`} role="radio" aria-checked={t.id === value} tabIndex={t.id === reach ? 0 : -1} className={`theme press ${t === SNOW[0] ? "col-span-full" : ""}`} onClick={(e) => pick(t.id, e.currentTarget)}>
           <span data-theme={t.id} className="block" aria-hidden>
             <span className="theme-preview aurora block">
-              <Sky of={t.id} />
+              {t.id === "snow" ? <SnowPreview /> : <Sky of={t.id} />}
               {["var(--l1)", "var(--l2)", "var(--l3)"].map((c, i) => <span key={c} className="absolute left-3 size-4 rounded-md" style={{ top: 13 + i * 24, background: c }} />)}
               <span className="pane block">
                 <span className="block h-2 w-3/5 rounded-full" style={{ background: "var(--ink)" }} />

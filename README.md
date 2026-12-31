@@ -16,11 +16,16 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 <p align="center"><img src="docs/pictures/tour.svg" alt="Pages of the app sliding past: overview, disk city, crypto, lighting, cooler screen, world map and hardware" width="100%"></p>
 
+<p align="center"><img src="docs/pictures/current.svg" alt="" width="100%"></p>
+
 ## What is new in 0.8
 
+- **Snowfall, a theme you can play with:** roll a snowball along a card and it grows. Stack three and you get a snowman to carry around.
 - **Hacks and leaks:** companies that were hacked and what got out, plus news about ransomware, AI attacks, scams and holes to patch.
 - **News without waiting:** it loads after the start and every hour, so both news pages are ready when you open them.
-- **New bars and dials:** the power bar is one glowing tube, and temperatures are dials of small lights.
+- **New bars and dials:** the power bar is one glowing tube, and temperatures are dials of small lights. Charts glow to match, with a beating dot at the newest reading.
+
+<p align="center"><img src="docs/pictures/pulse.svg" alt="Moving gauges in the style of the app: a glowing power bar, dials of small lights and a running graph, with sample readings" width="100%"></p>
 
 ### And from 0.7
 
@@ -46,6 +51,8 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 ![The crypto page with the price of Bitcoin over a week](docs/pictures/crypto.jpg)
 
 Everything that changed, version by version, is in the [changelog](CHANGELOG.md).
+
+<p align="center"><img src="docs/pictures/current.svg" alt="" width="100%"></p>
 
 ## A quick tour
 
@@ -97,15 +104,19 @@ Not sure what the app can reach? Press **Check my lights**. Each light blinks wh
 | **Test bench** | Tests for the keyboard, mouse, screen and sound |
 | **Reports** | What you choose, as PDF, CSV, text or JSON |
 
-The app speaks English, Polish and Russian. The setup window is in English. There are 16 themes, and you can make your own.
+The app speaks English, Polish and Russian. The setup window is in English. There are 17 themes, and you can make your own.
 
 ![The overview in English, Polish and Russian](docs/pictures/languages.jpg)
+
+<p align="center"><img src="docs/pictures/skins.svg" alt="The same window changing through seven of the themes: Aurora, Nebula, Ember, Black hole, Reef, Northern lights and Neon" width="100%"></p>
 
 ![Eight space themes and eight calm ones](docs/pictures/themes.jpg)
 
 The tabs and window buttons can also be on the right.
 
 ![Settings with the tabs and window buttons on the right](docs/pictures/right-side.jpg)
+
+<p align="center"><img src="docs/pictures/current.svg" alt="" width="100%"></p>
 
 ## Using the network tools fairly
 

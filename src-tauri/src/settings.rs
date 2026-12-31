@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 
 /// The names in styles.css. The light ones come last.
-const THEMES: [&str; 18] = ["dark", "midnight", "ember", "reef", "neon", "mono", "nebula", "galaxy", "hole", "eclipse", "planet", "polar", "warp", "wave", "own", "light", "sakura", "own-light"];
+const THEMES: [&str; 19] = ["snow", "dark", "midnight", "ember", "reef", "neon", "mono", "nebula", "galaxy", "hole", "eclipse", "planet", "polar", "warp", "wave", "own", "light", "sakura", "own-light"];
 
 pub const LANGUAGES: [&str; 3] = ["en", "pl", "ru"];
 

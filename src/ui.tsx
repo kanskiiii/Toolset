@@ -172,8 +172,18 @@ export function TempRing({ temp, warn, label, missing = <>Open Core Temp<br />to
   );
 }
 
+/** The two fades of a graph in one colour: along the line, brighter towards now, and down under it. */
+export const Shade = ({ id, tone }: { id: string; tone: string }) => (
+  <defs className="shade" style={{ "--tone": tone } as CSSProperties}>
+    {/* Measured on the whole graph: a flat line has no height of its own, and would vanish. */}
+    <linearGradient id={`${id}line`} gradientUnits="userSpaceOnUse" x1="0" x2="100%" y1="0" y2="0"><stop className="to" /><stop className="from" offset="1" /></linearGradient>
+    <linearGradient id={`${id}area`} x1="0" x2="0" y1="0" y2="1"><stop className="from" stopOpacity="0.42" /><stop className="to" offset="1" stopOpacity="0.02" /></linearGradient>
+  </defs>
+);
+
 /** The last minutes as a small filled line. Decoration beside the number it belongs to, so it has no axis. */
 export function Spark({ points, lines, max }: { points: Point[]; lines: { key: Exclude<keyof Point, "t">; color: string }[]; max?: number }) {
+  const id = useId();
   const paths = useMemo(() => {
     const from = points[0]?.t ?? 0, span = Math.max(1, (points.at(-1)?.t ?? 1) - from);
     const top = max ?? Math.max(1, ...points.flatMap((p) => lines.map((l) => p[l.key] ?? 0))) * 1.15;
@@ -194,7 +204,7 @@ export function Spark({ points, lines, max }: { points: Point[]; lines: { key: E
   }, [points, max]);
   return (
     <svg viewBox="0 0 200 50" preserveAspectRatio="none" className="block h-12 w-full" aria-hidden>
-      {paths.map((p, i) => p.line && <g key={i}><path d={p.area} fill={lines[i].color} opacity="0.2" /><path d={p.line} fill="none" stroke={lines[i].color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></g>)}
+      {paths.map((p, i) => p.line && <g key={i}><Shade id={id + i} tone={lines[i].color} /><path d={p.area} fill={`url(#${id + i}area)`} /><path className="trace" style={{ "--tone": lines[i].color } as CSSProperties} d={p.line} fill="none" stroke={`url(#${id + i}line)`} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></g>)}
     </svg>
   );
 }
