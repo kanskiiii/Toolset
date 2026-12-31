@@ -3,6 +3,7 @@ use crate::net::{Bytes, Kind, Unsaved};
 use crate::security::{Alert, Finding};
 use crate::power::Source;
 use crate::settings::Settings;
+use crate::tokens::{Call, Mark, Used};
 use chrono::{Datelike, Days, Local, NaiveDate};
 use rusqlite::{Connection, OptionalExtension, Result, params};
 use serde::Serialize;
@@ -142,6 +143,11 @@ impl Db {
         Self::init(Connection::open(path)?)
     }
 
+    #[cfg(test)]
+    pub fn memory() -> Self {
+        Self::init(Connection::open_in_memory().unwrap()).unwrap()
+    }
+
     fn init(c: Connection) -> Result<Self> {
         c.execute_batch(
             "PRAGMA journal_mode = WAL;
@@ -167,6 +173,10 @@ impl Db {
              CREATE TABLE IF NOT EXISTS devices (
                  mac TEXT PRIMARY KEY, ips TEXT NOT NULL, name TEXT, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS scans (ts INTEGER PRIMARY KEY);
+             CREATE TABLE IF NOT EXISTS ai_files (path TEXT PRIMARY KEY, at INTEGER NOT NULL, model TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS ai_calls (
+                 id TEXT PRIMARY KEY, day TEXT NOT NULL, tool TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, write5 INTEGER NOT NULL,
+                 write1 INTEGER NOT NULL, read INTEGER NOT NULL, output INTEGER NOT NULL, fast INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);",
         )?;
         // Version 0.1 had no traffic columns.
@@ -491,8 +501,45 @@ impl Db {
         self.0.execute("DELETE FROM traffic_daily WHERE day < ?1", [first.to_string()]).map(drop)
     }
 
+    pub fn ai_marks(&self) -> Result<HashMap<String, Mark>> {
+        self.0.prepare("SELECT path, at, model FROM ai_files")?.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?.collect()
+    }
+
+    /// Saves both or neither, so nothing is skipped after a crash.
+    pub fn save_ai(&mut self, calls: &[Call], file: Option<(&str, &Mark)>) -> Result<()> {
+        let tx = self.0.transaction()?;
+        {
+            // An answer is noted several times while it grows. The longest is the whole one.
+            let mut add = tx.prepare(
+                "INSERT INTO ai_calls VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) ON CONFLICT(id) DO UPDATE SET
+                 input = excluded.input, write5 = excluded.write5, write1 = excluded.write1, read = excluded.read, output = excluded.output
+                 WHERE excluded.output > output",
+            )?;
+            for c in calls {
+                add.execute(params![c.id, c.day, c.tool, c.model, c.input, c.write5, c.write1, c.read, c.output, c.fast])?;
+            }
+        }
+        if let Some((path, (at, model))) = file {
+            tx.execute("INSERT OR REPLACE INTO ai_files VALUES (?1,?2,?3)", params![path, at, model])?;
+        }
+        tx.commit()
+    }
+
+    /// By day, tool and model, and apart where the price differs.
+    pub fn ai_used(&self) -> Result<Vec<Used>> {
+        self.0
+            .prepare(
+                "SELECT day, tool, model, fast, (input + write5 + write1 + read > 100000) + (input + write5 + write1 + read > 272000) AS long,
+                 count(*), sum(input), sum(write5), sum(write1), sum(read), sum(output) FROM ai_calls GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3",
+            )?
+            .query_map([], |r| {
+                Ok(Used { day: r.get(0)?, tool: r.get(1)?, model: r.get(2)?, fast: r.get(3)?, long: r.get(4)?, calls: r.get(5)?, input: r.get(6)?, write5: r.get(7)?, write1: r.get(8)?, read: r.get(9)?, output: r.get(10)?, cost: None })
+            })?
+            .collect()
+    }
+
     pub fn clear(&self) -> Result<()> {
-        self.0.execute_batch("DELETE FROM samples; DELETE FROM energy_daily; DELETE FROM traffic_daily; DELETE FROM destinations; DELETE FROM baseline; DELETE FROM alerts; DELETE FROM devices; DELETE FROM scans; VACUUM;")
+        self.0.execute_batch("DELETE FROM samples; DELETE FROM ai_files; DELETE FROM ai_calls; DELETE FROM energy_daily; DELETE FROM traffic_daily; DELETE FROM destinations; DELETE FROM baseline; DELETE FROM alerts; DELETE FROM devices; DELETE FROM scans; VACUUM;")
     }
 
     pub fn settings(&self) -> Result<Settings> {

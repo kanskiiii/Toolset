@@ -43,6 +43,7 @@ mod signature;
 mod space;
 mod startup;
 mod threats;
+mod tokens;
 mod update;
 mod world;
 
@@ -1316,6 +1317,8 @@ pub fn run() {
             screen::apply(app.handle());
             let for_lights = core.clone();
             core.lights.start(move || for_lights.board().map(String::from));
+            let (for_tokens, tokens_app) = (core.clone(), app.handle().clone());
+            thread::spawn(move || tokens::watch(tokens_app, for_tokens));
             let for_news = core.clone();
             thread::spawn(move || news::watch(move || lock(&for_news.settings).auto_news));
             thread::spawn(move || security_watch(for_watch));
@@ -1380,6 +1383,8 @@ pub fn run() {
             get_packet,
             save_packets,
             news::get_news,
+            tokens::get_tokens,
+            tokens::add_chats,
             chime::play_chime,
             news::open_story,
             crypto::get_coins,

@@ -11,7 +11,7 @@ import { Chart, Fact, Meter, Pane, PowerRail, Ring, Rolling, Segments, Tabs, Tag
 import { LANGUAGES, fixed, locale } from "./lang";
 
 export interface PageProps { s: Snapshot; inv: Inventory | null; cfg: Settings; save: (change: Partial<Settings>) => Promise<string | null>; go: (page: PageId, part?: string) => void; /** The tab to open on. */ part?: string }
-export type PageId = "overview" | "hardware" | "power" | "devices" | "traffic" | "packets" | "ports" | "map" | "world" | "news" | "attacks" | "crypto" | "security" | "diagnostics" | "space" | "programs" | "bill" | "lights" | "screen" | "bench" | "reports" | "settings";
+export type PageId = "overview" | "hardware" | "power" | "devices" | "traffic" | "packets" | "ports" | "map" | "world" | "news" | "tokens" | "attacks" | "crypto" | "security" | "diagnostics" | "space" | "programs" | "bill" | "lights" | "screen" | "bench" | "reports" | "settings";
 
 const used = (v: { total: number; free: number }) => (v.total ? ((v.total - v.free) / v.total) * 100 : 0);
 

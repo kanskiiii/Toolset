@@ -18,7 +18,12 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 <p align="center"><img src="docs/pictures/current.svg" alt="" width="100%"></p>
 
-## What is new in 0.8
+## What is new in 0.9
+
+- **AI tokens:** see how many tokens Claude Code and Codex used on this PC and what they would cost at API prices, by day and by model. It counts by itself, and nothing leaves your PC.
+- **Your normal chats too:** save the data file from Claude or ChatGPT in Downloads, and the app finds it and estimates the rest.
+
+### And from 0.8
 
 - **Snowfall, a theme you can play with:** roll a snowball along a card and it grows. Stack three and you get a snowman to carry around.
 - **Hacks and leaks:** companies that were hacked and what got out, plus news about ransomware, AI attacks, scams and holes to patch.
@@ -98,6 +103,7 @@ Not sure what the app can reach? Press **Check my lights**. Each light blinks wh
 | **Cooler screen** | 12 moving designs, your own pictures and readings, on a cooler with a screen |
 | **Crypto** | Prices, graphs and a list of your coins |
 | **AI news** | New stories from ten sites, with search. Clicking one opens the site |
+| **AI tokens** | Tokens and cost of Claude Code and Codex over all time, and an estimate for your Claude and ChatGPT chats |
 | **Hacks and leaks** | Confirmed leaks with the number of accounts, and security news from ten sites, sorted by kind |
 | **Security** | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
 | **Diagnostics** | A health check of heat, drives, crashes, updates and speed, blue screens explained, and a connection test |
@@ -164,6 +170,8 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 - **Estimated:** whole PC = (CPU + GPU + an allowance for other parts) / power supply efficiency. You can change both in Settings.
 - **Data per app** on the Traffic page counts sizes and addresses, never contents, and only while the app is open.
 - **Places on the map** are estimates for a network. An address that isn't in the file stays unknown.
+- **AI tokens** come from the session files of Claude Code and Codex on this PC. The app keeps only the numbers, the model and the day, never what you wrote. It also looks through the ZIP files in Downloads for a chat file from Claude or ChatGPT. Those have no token counts, so chats are estimated from their length.
+- **AI cost** is what the same tokens would cost at the public API prices of December 31, 2026. With a subscription you pay its fixed price instead. Fast mode in Codex and web searches are not added.
 - **Alerts** say what looked unusual and why. They don't replace an antivirus.
 - **Firewall:** nothing changes without a confirmation, and only rules made in the app can be deleted there.
 

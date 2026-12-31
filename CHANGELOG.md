@@ -1,5 +1,12 @@
 # What is new
 
+## 0.9.0
+
+**New**
+- **AI tokens:** how many tokens Claude Code and Codex used on this PC, and what they would cost at API prices. By day, by model, and for today, 7 days, 30 days or all time
+- **Counted by itself:** at the start of the app and every hour. Old sessions stay counted after Claude Code deletes them
+- **Normal chats too:** ask Claude or ChatGPT for your data and save the ZIP file in Downloads. The app finds it and estimates the tokens of your chats
+
 ## 0.8.2
 
 **New**

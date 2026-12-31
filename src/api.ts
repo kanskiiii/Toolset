@@ -186,6 +186,9 @@ let diagnosis: Diagnosis | null = null;
 /** The latest health check since the app was opened, if there was one. */
 export const lastDiagnosis = () => diagnosis;
 
+/** What one model used in one day. `cost` is in dollars, null without a public price. */
+export interface Used { day: string; tool: "claude-code" | "claude-chat" | "codex" | "chatgpt"; model: string; calls: number; input: number; write5: number; write1: number; read: number; output: number; cost: number | null }
+
 export const api = {
   diagnose: () => invoke<Diagnosis>("get_diagnosis").then((d) => (diagnosis = d)),
   playChime: () => invoke<void>("play_chime"),
@@ -246,6 +249,8 @@ export const api = {
   stopPorts: () => invoke<void>("stop_ports"),
   ports: () => invoke<PortView>("get_ports"),
   news: (attacks: boolean) => invoke<News>("get_news", { attacks }),
+  tokens: () => invoke<{ busy: boolean; error: string | null; used: Used[] }>("get_tokens"),
+  addChats: () => invoke<number | null>("add_chats"),
   openStory: (link: string) => invoke<void>("open_story", { link }),
   coins: (page: number) => invoke<Priced<Coin[]>>("get_coins", { page }),
   coinsOf: (ids: string[]) => invoke<Priced<Coin[]>>("get_coins_of", { ids }),
