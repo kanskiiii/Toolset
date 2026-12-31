@@ -139,33 +139,56 @@ const BODY: Record<SceneId, string> = {
 
 let gl: WebGLRenderingContext | null = null;
 let canvas: HTMLCanvasElement | null = null;
-const programs = new Map<SceneId, { program: WebGLProgram; at: Record<"r" | "t" | "a" | "b" | "zoom", WebGLUniformLocation | null> } | null>();
+type Spots = Record<"r" | "t" | "a" | "b" | "zoom", WebGLUniformLocation | null>;
+/** Null when a scene can't be drawn on this PC. Without `at` it is still being made. */
+const programs = new Map<SceneId, { program: WebGLProgram; at?: Spots } | null>();
+let aside: { COMPLETION_STATUS_KHR: number } | null = null;
 
 const part = (hex: string, i: number) => (parseInt(hex.slice(i, i + 2), 16) || 0) / 255;
 // Colours are mixed as light, not as numbers on a screen.
 const light = (hex: string): [number, number, number] => [part(hex, 1) ** 1.25, part(hex, 3) ** 1.25, part(hex, 5) ** 1.25];
 
+/** Only starts the work. Asking how it went would stop the whole window until it is done, up to a second for eight scenes. */
 function build(id: SceneId) {
   const g = gl!, program = g.createProgram()!;
   for (const [kind, text] of [[g.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [g.FRAGMENT_SHADER, HEAD + BODY[id] + TAIL]] as const) {
     const s = g.createShader(kind)!;
     g.shaderSource(s, text);
     g.compileShader(s);
-    if (!g.getShaderParameter(s, g.COMPILE_STATUS)) { console.error(`Scene ${id}: ${g.getShaderInfoLog(s)}`); return null; }
     g.attachShader(program, s);
   }
   g.bindAttribLocation(program, 0, "p");
   g.linkProgram(program);
-  return { program, at: { r: g.getUniformLocation(program, "r"), t: g.getUniformLocation(program, "t"), a: g.getUniformLocation(program, "a"), b: g.getUniformLocation(program, "b"), zoom: g.getUniformLocation(program, "zoom") } };
+  return { program };
 }
 
-/** One drawing surface for every scene on the page: a browser allows only a few. The surface only grows, and the picture lies at its bottom left. Copy it before the next call. */
+/** What draws a scene, once the graphics card has made it. */
+function made(id: SceneId) {
+  const g = gl!;
+  if (!programs.has(id)) programs.set(id, build(id));
+  const p = programs.get(id);
+  if (!p || p.at) return p;
+  if (aside && !g.getProgramParameter(p.program, aside.COMPLETION_STATUS_KHR)) return null;
+  if (!g.getProgramParameter(p.program, g.LINK_STATUS)) {
+    console.error(`Scene ${id}: ${g.getAttachedShaders(p.program)?.map((s) => g.getShaderInfoLog(s)).join(" ")} ${g.getProgramInfoLog(p.program)}`);
+    programs.set(id, null);
+    return null;
+  }
+  p.at = Object.fromEntries((["r", "t", "a", "b", "zoom"] as const).map((n) => [n, g.getUniformLocation(p.program, n)])) as Spots;
+  return p;
+}
+
+/** True while a scene is still being made, so whoever draws it has to come back. */
+export const making = (id: string) => { const p = programs.get(id as SceneId); return !!p && !p.at; };
+
+/** One drawing surface for every scene on the page: a browser allows only a few. The surface only grows, and the picture lies at its bottom left. Copy it before the next call. Null while the scene is being made. */
 export function paint(id: SceneId, width: number, height: number, time: number, a: string, b: string, zoom = 1): HTMLCanvasElement | null {
   if (!canvas) {
     canvas = document.createElement("canvas");
     canvas.addEventListener("webglcontextlost", () => { canvas = gl = null; programs.clear(); });
     gl = canvas.getContext("webgl", { preserveDrawingBuffer: true, antialias: false, alpha: false });
     if (gl) {
+      aside = gl.getExtension("KHR_parallel_shader_compile");
       gl.enable(gl.SCISSOR_TEST);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -174,9 +197,8 @@ export function paint(id: SceneId, width: number, height: number, time: number, 
     }
   }
   if (!gl) return null;
-  if (!programs.has(id)) programs.set(id, build(id));
-  const p = programs.get(id);
-  if (!p) return null;
+  const p = made(id);
+  if (!p?.at) return null;
   if (canvas.width < width) canvas.width = width;
   if (canvas.height < height) canvas.height = height;
   gl.viewport(0, 0, width, height);

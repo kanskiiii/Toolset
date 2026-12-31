@@ -598,10 +598,14 @@ button.kind:hover { background: color-mix(in srgb, var(--accent) 16%, var(--well
 .twin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); gap: 12px; }
 .sheet { height: clamp(300px, 40vh, 560px); overflow: auto; border-radius: 14px; font-size: 14px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
 .sheet .top { position: sticky; top: 0; z-index: 1; height: 36px; font-size: 13px; font-weight: 600; background: var(--solid); box-shadow: 0 1px 0 var(--edge); }
-.branch { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(60px, 15%) 78px 84px 84px 74px 76px; align-items: center; gap: 8px; height: 34px; padding-right: 8px; font-variant-numeric: tabular-nums; }
+/* The name takes what the longest one needs. Real length goes first when that gets tight, then the sheet scrolls sideways. */
+.branch { --rest: minmax(60px, 15%) 78px 84px 84px 74px 76px; min-width: calc(max(150px, var(--name, 0px)) + 512px); display: grid; grid-template-columns: minmax(max(150px, var(--name, 0px)), 1fr) var(--rest); align-items: center; gap: 8px; height: 34px; padding-right: 8px; font-variant-numeric: tabular-nums; }
 li.branch { content-visibility: auto; contain-intrinsic-height: auto 34px; animation: row-in 0.22s ease-out backwards; }
 .branch > span:not(:first-child):not(.portion), .branch > b { text-align: right; white-space: nowrap; }
 .branch > b { font-weight: 600; }
+.sheet[data-tight="true"] .length { display: none; }
+.sheet[data-tight="true"] .branch { --rest: minmax(34px, 15%) 78px 84px 66px 74px; min-width: calc(var(--name) + 384px); }
+.sheet::-webkit-scrollbar-corner { background: transparent; }
 .branch .portion { width: 100%; }
 .branch .tool { min-height: 28px; opacity: 0.55; }
 li.branch:hover .tool, .branch .tool:focus-visible { opacity: 1; }
@@ -615,7 +619,7 @@ li.branch:hover, button.ends:hover { background: color-mix(in srgb, var(--accent
 .ends b { font-weight: 600; }
 button.ends { background: linear-gradient(color-mix(in srgb, var(--tone) 24%, transparent) 0 0) 0 0 / calc(var(--part) * 100%) 100% no-repeat; }
 button.ends[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
-@media (max-width: 1240px) { .branch { grid-template-columns: minmax(140px, 1fr) 90px 72px 80px 76px; } .branch .extra { display: none; } }
+@media (max-width: 1240px) { .branch, .sheet[data-tight="true"] .branch { --rest: minmax(48px, 90px) 72px 80px 76px; min-width: calc(max(150px, var(--name, 0px)) + 316px); } .branch .extra { display: none; } }
 @media (max-width: 1080px) { .twin { grid-template-columns: minmax(0, 1fr); } }
 @keyframes swap-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes row-in { from { opacity: 0; transform: translateX(-10px); } }

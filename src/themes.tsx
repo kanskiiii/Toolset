@@ -45,31 +45,35 @@ export function Sky({ of, page }: { of?: ThemeId; page?: string }) {
     return () => look.disconnect();
   }, [of]);
   useEffect(() => {
-    if (!sky) return;
-    let frame = 0, last = 0, here = true, at = 40;
+    const c = canvas.current;
+    if (!sky || !c) return;
+    let frame = 0, last = 0, here = true, at = 40, drawn = false, wide = 0, high = 0;
+    // Asking the page for its size in every picture made it lay everything out again.
+    const size = new ResizeObserver(([e]) => { [wide, high] = [e.contentRect.width, e.contentRect.height]; });
+    size.observe(c);
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
     void import("./scenes").then(({ paint }) => {
       const draw = (now: number) => {
         if (!here) return;
         frame = requestAnimationFrame(draw);
-        const c = canvas.current;
-        if (!c || now - last < 31) return;
-        const w = Math.max(2, Math.min(960, Math.round(c.clientWidth * (of ? 1 : 0.55)))), h = Math.max(2, Math.round((w * c.clientHeight) / Math.max(1, c.clientWidth)));
+        if (!wide || now - last < 31) return;
+        const w = Math.max(2, Math.min(960, Math.round(wide * (of ? 1 : 0.55)))), h = Math.max(2, Math.round((w * high) / wide));
         const same = c.width === w && c.height === h;
-        // A small picture of a theme moves only under the pointer.
-        if (last && same && (calm.matches || (of ? !c.closest(".theme:hover") : !document.hasFocus()))) return;
         const passed = last ? Math.min(0.1, (now - last) / 1000) : 0;
+        last = now;
+        // A small picture of a theme moves only under the pointer.
+        if (drawn && same && (calm.matches || (of ? !c.closest(".theme:hover") : !document.hasFocus()))) return;
         at += passed * (0.6 + rush.current * 5);
         rush.current = Math.max(0, rush.current - passed * 1.6);
-        last = now;
         const made = paint(sky[0], w, h, at, sky[1], sky[2], of ? 1 : sky[3]);
         if (!made) return;
         if (!same) { c.width = w; c.height = h; }
+        drawn = true;
         c.getContext("2d", { alpha: false })!.drawImage(made, 0, made.height - h, w, h, 0, 0, w, h);
       };
       frame = requestAnimationFrame(draw);
     });
-    return () => { here = false; cancelAnimationFrame(frame); };
+    return () => { here = false; size.disconnect(); cancelAnimationFrame(frame); };
   }, [theme]);
   return sky ? <canvas key={theme} ref={canvas} className="sky" aria-hidden /> : null;
 }

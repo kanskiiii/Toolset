@@ -235,7 +235,7 @@ pub fn apply(app: &AppHandle) {
 
 fn window<'a>(app: &'a AppHandle, round: u64, how: &str) -> Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, String> {
     let dir = crate::webview_dir(app).map_err(text)?;
-    Ok(WebviewWindowBuilder::new(app, format!("screen-{round}"), WebviewUrl::App(format!("screen.html#{how}").into())).data_directory(dir).title("Ultimate Toolset screen").decorations(false).skip_taskbar(true).visible(false))
+    Ok(WebviewWindowBuilder::new(app, format!("screen-{round}"), WebviewUrl::App(format!("screen.html#{how}").into())).data_directory(dir).additional_browser_args(crate::BROWSER_ARGS).title("Ultimate Toolset screen").decorations(false).skip_taskbar(true).visible(false))
 }
 
 fn fill_monitor(app: &AppHandle, name: &str, round: u64) -> Result<(), String> {

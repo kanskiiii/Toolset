@@ -1,5 +1,13 @@
 # What is new
 
+## 0.11.1
+
+**Better**
+- **Pages open more smoothly:** the first time a page was opened, the window could stop for up to 0.8 seconds. The app now uses the older of WebView2's two drawing engines, which was three to five times quicker at this in tests
+- **Settings no longer freezes:** the pictures of the space themes are prepared in the background
+- The moving space themes give the window less to do while a page opens
+- **Full names in the tree:** on Disk space, the name column grows with the names, so folders deep inside others stay readable
+
 ## 0.11.0
 
 **New**

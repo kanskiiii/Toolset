@@ -206,6 +206,14 @@ function Rows({ blocks, whole, enter, copy, show }: Does & { blocks: Block[] | n
 const INKS = [...KINDS.slice(0, -1).map(([, c]) => c), "#f2f4ff", "#8fb0ff", "#e0a27a"];
 const ORDER = [4, 5, 3, 1, 0, 2, 8, 6, 7, 9, 10, 11].map((i) => INKS[i]);
 
+const STEP = 16;
+/** The room the longest name in the tree needs, so that deep folders keep their names. Beyond this the tree would be mostly empty. */
+function roomFor(rows: [Block, number][]) {
+  const g = document.createElement("canvas").getContext("2d")!;
+  g.font = `500 14px ${getComputedStyle(document.body).fontFamily}`;
+  return Math.min(640, Math.ceil(Math.max(0, ...rows.map(([b, depth]) => 66 + depth * STEP + (b.care === "none" ? 0 : 21) + g.measureText(b.what === "small" ? t(b.name) : b.name).width))));
+}
+
 /** The layout people know from WinDirStat: a tree, the kinds of file beside it, and the blocks below. */
 function Tree({ space, enter, copy, show }: Does & { space: Space; enter: (dir: number) => void }) {
   const root = space.root, [open, setOpen] = useState<Map<number, Block[] | null>>(new Map());
@@ -230,18 +238,23 @@ function Tree({ space, enter, copy, show }: Does & { space: Space; enter: (dir: 
     const main = (b: Block): string | null => (b.what === "file" ? ending(b.name) : b.inside[0] ? main(b.inside[0]) : null);
     return { tint: (b) => inks.get(main(b) ?? "?") ?? PLAIN, on: only == null ? null : (b) => main(b) === only };
   }, [inks, only]);
+  const top = open.get(root.dir) ?? root.inside;
+  const name = useMemo(() => {
+    const seen = (list: Block[], depth: number): [Block, number][] => list.flatMap((b) => [[b, depth], ...(b.what === "folder" ? seen(open.get(b.dir) ?? [], depth + 1) : [])]);
+    return roomFor(seen(top, 0));
+  }, [top, open]);
   const row = (b: Block, whole: number, depth: number): ReactNode => {
     const more = b.what === "folder" && open.has(b.dir), mine = b.what === "folder" ? "#ffcf5c" : look.tint(b);
     return (
       <Fragment key={`${b.what}${b.dir}.${b.file}`}>
         <li className="branch" style={{ "--tone": mine, "--part": whole ? b.size / whole : 0 } as CSSProperties}>
-          <button className="twig" style={{ paddingLeft: 8 + depth * 20 }} disabled={b.what === "small"} aria-expanded={b.what === "folder" ? more : undefined} title={b.what === "file" ? "Copy the path" : b.name} onClick={() => (b.what === "folder" ? toggle(b.dir) : copy(b))}>
+          <button className="twig" style={{ paddingLeft: 8 + depth * STEP }} disabled={b.what === "small"} aria-expanded={b.what === "folder" ? more : undefined} title={b.what === "file" && b.name.length < 70 ? "Copy the path" : b.name} onClick={() => (b.what === "folder" ? toggle(b.dir) : copy(b))}>
             <ChevronRight size={15} className={b.what === "folder" ? "" : "invisible"} aria-hidden />
             {b.what === "folder" ? <Folder size={16} fill="currentColor" className="ink" aria-hidden /> : <File size={16} className="ink" aria-hidden />}
             <span translate={b.what === "small" ? undefined : "no"} className="truncate">{b.name}</span>{b.care !== "none" && <ShieldCheck size={14} className="careful" role="img" aria-label={b.care === "windows" ? "Part of Windows. Leave this alone." : "Belongs to a program. Uninstall it instead."} />}
           </button>
           <span className="portion" aria-hidden><i /></span>
-          <span>{share(b.size, whole)}</span><b>{bytes(b.size)}</b><span className="extra">{bytes(b.length)}</span><span className="extra">{b.what === "file" ? "" : count(b.files)}</span>
+          <span>{share(b.size, whole)}</span><b>{bytes(b.size)}</b><span className="extra length">{bytes(b.length)}</span><span className="extra">{b.what === "file" ? "" : count(b.files)}</span>
           <span className="flex"><Tools b={b} copy={copy} show={show} /></span>
         </li>
         {more && open.get(b.dir)?.map((c) => row(c, b.size, depth + 1))}
@@ -251,9 +264,9 @@ function Tree({ space, enter, copy, show }: Does & { space: Space; enter: (dir: 
   return (
     <div className="grid gap-3">
       <div className="twin">
-        <div className="sheet">
-          <div className="branch top"><span className="pl-8">Name</span><span>Share of the folder</span><span aria-hidden /><span>On the drive</span><span className="extra">Real length</span><span className="extra">Files</span><span aria-hidden /></div>
-          <ul>{(open.get(root.dir) ?? root.inside).map((b) => row(b, root.size, 0))}</ul>
+        <div className="sheet" data-tight={name > 270} style={{ "--name": `${name}px` } as CSSProperties}>
+          <div className="branch top"><span className="pl-8">Name</span><span>Share of the folder</span><span aria-hidden /><span>On the drive</span><span className="extra length">Real length</span><span className="extra">Files</span><span aria-hidden /></div>
+          <ul>{top.map((b) => row(b, root.size, 0))}</ul>
         </div>
         <div className="sheet">
           <div className="ends top"><span>Ending</span><span>What it is</span><span className="text-right">Size</span></div>

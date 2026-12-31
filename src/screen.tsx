@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import { api, type ScreenConfig, type ScreenState, type Snapshot } from "./api";
 import type { PageProps } from "./pages";
 import { METRICS, Painter, READY, find, type Design, type Metric, type PartKind, type ScreenPart, type Values } from "./screen-draw";
-import { SCENES } from "./scenes";
+import { SCENES, making } from "./scenes";
 import { Pane, Panel, Row, Segments, Slider, Tabs, Toggle, useConfirm } from "./ui";
 
 /** The same readings that `view` in screen.rs sends to the real screen. */
@@ -28,8 +28,8 @@ function Live({ design, values, size, calm = false, className = "", style }: { d
       // A few pictures are needed until numbers, fonts and an own picture are there.
       if (drawn > 12 && (!document.hasFocus() || ((calm || still) && !over.current))) return;
       last = t;
-      drawn++;
       painter.current!.draw(c, now.current, t);
+      if (!making(now.current.scene)) drawn++;
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);

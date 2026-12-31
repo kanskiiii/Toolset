@@ -1216,9 +1216,14 @@ fn in_program_files(dir: &Path) -> bool {
     ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"].iter().filter_map(|v| std::env::var(v).ok()).any(|p| dir.starts_with(&format!(r"{}\", p.to_lowercase())))
 }
 
+/// WebView2's newer drawing engine, Graphite, stops the window for up to 0.8 s whenever a page needs a glow or a shadow it hasn't
+/// drawn before. The older one takes a third to a fifth of that. The rest is what Tauri sets by itself. Every window needs the same text,
+/// because they share a folder.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SkiaGraphite --autoplay-policy=no-user-gesture-required";
+
 fn build_window(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let theme = window_theme(&lock(&app.state::<Arc<Core>>().settings));
-    let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?.data_directory(webview_dir(app)?).theme(Some(theme)).build()?;
+    let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?.data_directory(webview_dir(app)?).additional_browser_args(BROWSER_ARGS).theme(Some(theme)).build()?;
     pause_when_minimised(&window);
     let app = app.clone();
     window.on_window_event(move |event| {
