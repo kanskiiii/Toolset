@@ -18,6 +18,8 @@ for (const [dir, p] of Object.entries(lock)) {
   const j = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   all.push({ name: `${j.name} ${j.version}`, license: j.license, by: typeof j.author === "string" ? j.author.replace(/\s*<.*?>/, "") : j.author?.name ?? "", url: typeof j.repository === "string" ? j.repository : j.repository?.url, dir });
 }
+// Only four shapes are taken from it, for src/logos.tsx, so it is no dependency.
+all.push({ name: "Lobe Icons", license: "MIT", by: "LobeHub", url: "https://github.com/lobehub/lobe-icons", dir: "scripts/lobe-icons" });
 // The same text is printed once, under the names of everything it covers.
 const texts = new Map(), bare = [];
 for (const p of all) {

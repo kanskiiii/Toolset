@@ -1,5 +1,10 @@
 # What is new
 
+## 0.9.1
+
+**Better**
+- **AI tokens** shows the real logos of Claude, Claude Code, Codex and ChatGPT, in the cards, the table of models and the list of chats. The bar has colours to match
+
 ## 0.9.0
 
 **New**

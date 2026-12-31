@@ -1,6 +1,6 @@
 import { CircleHelp, Gauge, Sigma, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { api, watts, type Point, type Reading, type Snapshot, type Source } from "./api";
 import { t } from "./lang";
 
@@ -210,10 +210,10 @@ export function Spark({ points, lines, max }: { points: Point[]; lines: { key: E
 }
 
 /** One figure in a pane washed in its own colour. */
-export function Stat({ name, icon: Icon, tone, value, note, children }: { name: string; icon: LucideIcon; tone: string; value: ReactNode; note?: ReactNode; children?: ReactNode }) {
+export function Stat({ name, icon: Icon, logo: Logo, tone, value, note, children }: { name: string; icon?: LucideIcon; /** A maker's own mark in place of an icon. */ logo?: ComponentType; tone: string; value: ReactNode; note?: ReactNode; children?: ReactNode }) {
   return (
     <div className="pane tint min-w-0 p-4" style={{ "--tone": tone } as CSSProperties}>
-      <p className="flex items-center gap-2.5"><span className="tile shrink-0"><Icon size={16} aria-hidden /></span><span className="truncate font-medium">{name}</span></p>
+      <p className="flex items-center gap-2.5">{Logo && <Logo />}{Icon && <span className="tile shrink-0"><Icon size={16} aria-hidden /></span>}<span className="truncate font-medium">{name}</span></p>
       <p className="mt-2.5 truncate font-display text-[27px] font-semibold leading-tight tracking-[-0.01em] tabular-nums" title={typeof value === "string" ? value : undefined}>{value}</p>
       {note && <div className="text-[13px] tabular-nums text-ink-2">{note}</div>}
       {children}

@@ -1,14 +1,15 @@
-import { Bot, FileUp, MessageCircle, SquareTerminal, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { FileUp } from "lucide-react";
+import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { api, today, usePolled, type Used } from "./api";
 import { locale } from "./lang";
+import { ChatGpt, Claude, ClaudeCode, Codex, type LogoProps } from "./logos";
 import { Pane, Rolling, Segments, Stat, Tag } from "./ui";
 
-const TOOLS: { id: Used["tool"]; name: string; icon: LucideIcon; tone: string; chat?: string }[] = [
-  { id: "claude-code", name: "Claude Code", icon: SquareTerminal, tone: "#d9643a" },
-  { id: "claude-chat", name: "Claude chats", icon: MessageCircle, tone: "#c98a12", chat: "claude.ai: Settings, Privacy, Export data" },
-  { id: "codex", name: "Codex", icon: Bot, tone: "#0f9f8f" },
-  { id: "chatgpt", name: "ChatGPT chats", icon: MessageCircle, tone: "#3f7bf5", chat: "chatgpt.com: Settings, Data controls, Export data" },
+const TOOLS: { id: Used["tool"]; name: string; logo: ComponentType<LogoProps>; tone: string; chat?: string }[] = [
+  { id: "claude-code", name: "Claude Code", logo: ClaudeCode, tone: "#d9643a" },
+  { id: "claude-chat", name: "Claude chats", logo: Claude, tone: "#c98a12", chat: "claude.ai: Settings, Privacy, Export data" },
+  { id: "codex", name: "Codex", logo: Codex, tone: "#5f6ff2" },
+  { id: "chatgpt", name: "ChatGPT chats", logo: ChatGpt, tone: "#10a37f", chat: "chatgpt.com: Settings, Data controls, Export data" },
 ];
 const PERIODS = [{ label: "Today", ms: 1 }, { label: "7 days", ms: 7 }, { label: "30 days", ms: 30 }, { label: "All time", ms: 0 }] as const;
 const iso = (d: Date) => d.toLocaleDateString("sv");
@@ -101,7 +102,7 @@ export function TokensPage() {
 
       <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
         {byTool.map((x) => (
-          <Stat key={x.id} name={x.name} icon={x.icon} tone={x.tone} value={x.ever ? count(x.tokens) : "–"} note={x.ever ? `${dollars(x.cost)}, ${whole(x.calls)} ${x.chat ? "messages" : "answers"}` : x.chat ? "Waits for your chat file" : "No sessions on this PC"}>
+          <Stat key={x.id} name={x.name} logo={x.logo} tone={x.tone} value={x.ever ? count(x.tokens) : "–"} note={x.ever ? `${dollars(x.cost)}, ${whole(x.calls)} ${x.chat ? "messages" : "answers"}` : x.chat ? "Waits for your chat file" : "No sessions on this PC"}>
             {x.chat && x.ever && <div className="mt-2"><Tag source="estimated" /></div>}
           </Stat>
         ))}
@@ -117,7 +118,7 @@ export function TokensPage() {
             <thead className="text-left text-[13px] text-ink-3"><tr><th className="pb-2 font-normal">Model</th><th className="pb-2 text-right font-normal">Sent</th><th className="pb-2 text-right font-normal">From the cache</th><th className="pb-2 text-right font-normal">Received</th><th className="pb-2 text-right font-normal">All tokens</th><th className="pb-2 text-right font-normal">Cost</th></tr></thead>
             <tbody>{models.map((m) => (
               <tr key={`${m.tool.id} ${m.model}`} className="row border-t border-edge">
-                <td className="py-2"><span className="mr-2.5 inline-block size-2.5 rounded-full" style={{ background: m.tool.tone }} aria-hidden /><span className="font-medium" translate="no">{m.model || "–"}</span><span className="ml-2 text-[13px] text-ink-2">{m.tool.name}</span></td>
+                <td className="py-2"><span className="flex items-center gap-2.5"><m.tool.logo size={22} /><span className="font-medium" translate="no">{m.model || "–"}</span><span className="text-[13px] text-ink-2">{m.tool.name}</span></span></td>
                 {[m.input, m.read, m.output].map((n, i) => <td key={i} className="text-right tabular-nums text-ink-2" title={whole(n)}>{count(n)}</td>)}
                 <td className="text-right font-medium tabular-nums" title={whole(m.tokens)}>{count(m.tokens)}</td>
                 <td className="text-right font-medium tabular-nums">{m.cost == null ? <span className="text-[13px] font-normal text-ink-2">No public price</span> : dollars(m.cost)}</td>
@@ -129,7 +130,7 @@ export function TokensPage() {
 
       <Pane title="Your normal chats" side={<button className="button main press flex items-center gap-2" onClick={() => void add()}><FileUp size={16} aria-hidden />Choose the file</button>}>
         <p className="max-w-[95ch] text-ink-2">Chats on the website and in the apps leave no count on this PC. Ask for your data there and save the ZIP file in Downloads. It is found and counted by itself, or you choose it here. It stays on this PC, and only the length of each message is kept.</p>
-        <ul className="mt-3 space-y-1.5">{TOOLS.filter((x) => x.chat).map((x) => <li key={x.id} className="flex items-center gap-2.5"><span className="size-2.5 rounded-full" style={{ background: x.tone }} aria-hidden />{x.chat}</li>)}</ul>
+        <ul className="mt-3 space-y-1.5">{TOOLS.filter((x) => x.chat).map((x) => <li key={x.id} className="flex items-center gap-2.5"><x.logo size={22} />{x.chat}</li>)}</ul>
         {said && <p role={said.ok ? "status" : "alert"} className="mt-3 font-medium">{said.text}</p>}
         <p className="mt-4 max-w-[95ch] text-[13px] text-ink-3">These files have no token counts, so chats are estimated at one token for four letters, each message once. The real use was higher, because a chat is sent again with every question.</p>
       </Pane>
