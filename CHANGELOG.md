@@ -1,5 +1,21 @@
 # What is new
 
+## 0.11.0
+
+**New**
+- **What changed:** a new page that puts new programs, drivers, Windows updates and startup entries on one line of time, right under your temperatures and above your crashes. If the PC got worse on Tuesday, you see what was installed on Tuesday
+- **It starts with a past:** Windows' own lists and logs often go back months, so the page isn't empty on the first day
+- **Before and after:** click a change to compare up to 7 days before it with 7 days after: temperatures, quiet power, load, memory and crashes. Temperatures are compared at the same load, so a long evening of games doesn't make a change look guilty
+- **Honest about doubt:** it says when too little was recorded, and when other changes came at the same time and could be the reason too
+- Removed programs and startup entries are noticed by the app itself, because Windows doesn't write those down
+
+**Better**
+- Diagnostics names the program that stopped answering
+
+**Fixed**
+- **Packets left a file behind:** since 0.7, Windows wrote a log of up to 512 MB while the Packets page was reading, although its live mode is documented to write none. The log stayed on your own PC, but it can hold parts of your network traffic. Now nothing is written to the drive
+- The app deletes that old log from its own folder. If you started the app with Windows, there can be another one: look for PktMon.etl in C:\Windows\System32. You can delete it unless you made it with Windows' Packet Monitor yourself
+
 ## 0.10.0
 
 **New**

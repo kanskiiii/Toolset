@@ -1,3 +1,4 @@
+use crate::changes::Event;
 use crate::devices::{Found, mac_text};
 use crate::net::{Bytes, Kind, Unsaved};
 use crate::security::{Alert, Finding};
@@ -172,7 +173,8 @@ impl Db {
                  key TEXT PRIMARY KEY, first INTEGER NOT NULL, last INTEGER NOT NULL, dismissed INTEGER NOT NULL, json TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS devices (
                  mac TEXT PRIMARY KEY, ips TEXT NOT NULL, name TEXT, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL);
-             CREATE TABLE IF NOT EXISTS scans (ts INTEGER PRIMARY KEY);
+             CREATE TABLE IF NOT EXISTS changes (key TEXT PRIMARY KEY, t INTEGER NOT NULL, json TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS scans (ts INTEGER PRIMARY KEY);
              CREATE TABLE IF NOT EXISTS ai_files (path TEXT PRIMARY KEY, at INTEGER NOT NULL, model TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS ai_calls (
                  id TEXT PRIMARY KEY, day TEXT NOT NULL, tool TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, write5 INTEGER NOT NULL,
@@ -254,6 +256,58 @@ impl Db {
         self.0.query_row(&format!("SELECT {columns} FROM samples WHERE ts >= ?1 AND ts < ?2"), [from, to], |r| {
             (0..COLUMNS.len()).map(|i| Ok((r.get(i * 2)?, r.get(i * 2 + 1)?))).collect()
         })
+    }
+
+    /// The average before and after a change, over moments when the PC was equally busy. Otherwise a day of games
+    /// would look like a fault. None when the two sides have too little in common. `gap` is from, start, end, to.
+    pub fn same_load(&self, column: &str, load: &str, gap: (i64, i64, i64, i64)) -> Result<Option<(f64, f64)>> {
+        let bands: Vec<(f64, f64, f64, f64)> = self
+            .0
+            .prepare(&format!(
+                "SELECT total(secs) FILTER (WHERE ts < ?2), total({column} * secs) FILTER (WHERE ts < ?2),
+                 total(secs) FILTER (WHERE ts >= ?3), total({column} * secs) FILTER (WHERE ts >= ?3)
+                 FROM samples WHERE ts >= ?1 AND ts < ?4 AND {column} IS NOT NULL AND {load} IS NOT NULL GROUP BY min(CAST({load} / 10 AS INTEGER), 9)"
+            ))?
+            .query_map([gap.0, gap.1, gap.2, gap.3], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect::<Result<_>>()?;
+        let (mut weight, mut before, mut after) = (0.0, 0.0, 0.0);
+        for (b, b_sum, a, a_sum) in bands.into_iter().filter(|(b, _, a, _)| b.min(*a) >= 300.0) {
+            let w = b.min(a);
+            weight += w;
+            before += b_sum / b * w;
+            after += a_sum / a * w;
+        }
+        Ok((weight >= 1800.0).then(|| (before / weight, after / weight)))
+    }
+
+    /// The same for moments when nothing much was going on, which shows what new background programs add.
+    pub fn quiet(&self, column: &str, gap: (i64, i64, i64, i64)) -> Result<Option<(f64, f64)>> {
+        let side = |from: i64, to: i64| {
+            self.0.query_row(
+                &format!("SELECT total({column} * secs), total(secs) FROM samples WHERE ts >= ?1 AND ts < ?2 AND {column} IS NOT NULL AND cpu_pct < 30 AND coalesce(gpu_pct, 0) < 15"),
+                [from, to],
+                |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?)),
+            )
+        };
+        let (b, a) = (side(gap.0, gap.1)?, side(gap.2, gap.3)?);
+        Ok((b.1.min(a.1) >= 1800.0).then(|| (b.0 / b.1, a.0 / a.1)))
+    }
+
+    /// What is already there stays as it was first noted. Everything from before `oldest` goes.
+    pub fn add_events(&mut self, found: &[Event], oldest: i64) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for e in found {
+            let json = serde_json::to_string(e).map_err(|e| rusqlite::Error::ToSqlConversionFailure(e.into()))?;
+            tx.execute("INSERT OR IGNORE INTO changes VALUES (?1,?2,?3)", params![e.key, e.t, json])?;
+        }
+        tx.execute("DELETE FROM changes WHERE t < ?1", [oldest])?;
+        tx.commit()
+    }
+
+    /// Newest first.
+    pub fn events(&self, from: i64) -> Result<Vec<Event>> {
+        let rows = self.0.prepare("SELECT json FROM changes WHERE t >= ?1 ORDER BY t DESC, key")?.query_map([from], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>>>()?;
+        Ok(rows.iter().filter_map(|j| serde_json::from_str(j).ok()).collect())
     }
 
     /// Average CPU temperature and load, over the moments that have both.
@@ -539,7 +593,7 @@ impl Db {
     }
 
     pub fn clear(&self) -> Result<()> {
-        self.0.execute_batch("DELETE FROM samples; DELETE FROM ai_files; DELETE FROM ai_calls; DELETE FROM energy_daily; DELETE FROM traffic_daily; DELETE FROM destinations; DELETE FROM baseline; DELETE FROM alerts; DELETE FROM devices; DELETE FROM scans; VACUUM;")
+        self.0.execute_batch("DELETE FROM samples; DELETE FROM ai_files; DELETE FROM ai_calls; DELETE FROM energy_daily; DELETE FROM traffic_daily; DELETE FROM destinations; DELETE FROM baseline; DELETE FROM alerts; DELETE FROM changes; DELETE FROM devices; DELETE FROM scans; VACUUM;")
     }
 
     pub fn settings(&self) -> Result<Settings> {

@@ -757,3 +757,24 @@ button.ends[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .thinking { width: fit-content; background: linear-gradient(90deg, var(--ink-3) 30%, var(--ink) 50%, var(--ink-3) 70%) 100% 0 / 300% 100%; background-clip: text; color: transparent; animation: thinking 1.8s linear infinite; }
 @keyframes thinking { to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .thinking { animation: none; } }
+
+/* What changed: one line of time for the temperature and for everything that happened. */
+.when { position: relative; display: grid; grid-template-columns: 188px minmax(0, 1fr); }
+.when-side, .when-plot { position: relative; margin-bottom: 8px; }
+.when-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: when-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes when-draw { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
+.when-name { display: flex; align-items: center; gap: 9px; height: 34px; margin-right: 10px; padding: 0 10px; border-radius: 10px; text-align: left; font-size: 13px; color: var(--ink-2); }
+.when-name:hover, .when-name[aria-pressed="true"] { color: var(--ink); background: var(--pane-raised); }
+.when-lane { position: relative; height: 34px; border-top: 1px solid var(--edge); transition: opacity 0.2s; }
+[data-dim="true"] > .when-lane { opacity: 0.25; }
+.when-lane i { position: absolute; top: 50%; display: grid; place-items: center; width: clamp(13px, 86cqw / var(--n), 22px); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; font: 700 11px/1 var(--font-sans); color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); background: color-mix(in oklab, var(--tone) 64%, #000); background: oklch(from var(--tone) 0.55 c h); box-shadow: 0 0 0 2px var(--solid), 0 0 14px -2px var(--tone); animation: when-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.when-lane { container-type: inline-size; }
+.when-lane i[data-many="true"] { width: clamp(17px, 96cqw / var(--n), 27px); }
+@keyframes when-pop { from { scale: 0; } }
+.when-days { position: absolute; inset: 0 0 0 188px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.when-days button { border-radius: 8px; transition: background 0.15s; }
+.when-days button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.when-days button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.when-day { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px; padding: 14px 0; border-top: 1px solid var(--edge); scroll-margin-top: 16px; }
+.when-day > h3 { padding-top: 8px; }
+@media (max-width: 1000px) { .when-day { grid-template-columns: minmax(0, 1fr); } }

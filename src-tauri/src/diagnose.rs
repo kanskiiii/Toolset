@@ -9,7 +9,7 @@ use windows::Win32::NetworkManagement::IpHelper::{ConvertInterfaceLuidToAlias, F
 use windows::Win32::Networking::WinSock::{AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_INET};
 use windows::Win32::System::EventLog::{
     EVT_HANDLE, EvtClose, EvtFormatMessage, EvtFormatMessageEvent, EvtNext, EvtOpenPublisherMetadata, EvtQuery, EvtQueryChannelPath,
-    EvtQueryReverseDirection, EvtRender, EvtRenderEventXml,
+    EvtQueryForwardDirection, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml,
 };
 use windows::core::{HSTRING, PCWSTR};
 use winreg::RegKey;
@@ -65,6 +65,9 @@ pub struct Installed {
     pub publisher: Option<String>,
     pub date: Option<String>,
     pub size: Option<u64>,
+    /// When Windows last wrote to its entry.
+    #[serde(skip)]
+    pub touched: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -338,7 +341,7 @@ fn restart_waiting() -> bool {
         .any(|p| machine(p, KEY_WOW64_64KEY).is_some())
 }
 
-fn apps() -> Vec<Installed> {
+pub fn apps() -> Vec<Installed> {
     let path = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
     let lists = [machine(path, KEY_WOW64_64KEY), machine(path, KEY_WOW64_32KEY), RegKey::predef(HKEY_CURRENT_USER).open_subkey(path).ok()];
     let mut seen = HashSet::new();
@@ -358,6 +361,7 @@ fn apps() -> Vec<Installed> {
                 publisher: text("Publisher"),
                 date: text("InstallDate").and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y%m%d").ok()).map(|d| d.to_string()),
                 size: k.get_value::<u32, _>("EstimatedSize").ok().filter(|s| *s > 0).map(|kb| kb as u64 * 1024),
+                touched: k.query_info().ok().map(|i| ((i.last_write_time.dwHighDateTime as i64) << 32 | i.last_write_time.dwLowDateTime as i64) / 10_000 - 11_644_473_600_000),
             })
         })
         .filter(|a| seen.insert((a.name.clone(), a.version.clone())))
@@ -441,7 +445,7 @@ struct UpdateRow {
     date: Option<String>,
 }
 
-fn updates() -> Vec<Update> {
+pub fn updates() -> Vec<Update> {
     let mut out: Vec<Update> = query::<UpdateRow>("SELECT HotFixID, Description, InstalledOn FROM Win32_QuickFixEngineering")
         .into_iter()
         // Windows writes the day the American way here, whatever the language.
@@ -544,13 +548,13 @@ impl Drop for Handle {
     }
 }
 
-struct Entry {
-    source: String,
-    id: u32,
-    t: i64,
-    about: Option<String>,
+pub struct Entry {
+    pub source: String,
+    pub id: u32,
+    pub t: i64,
+    pub about: Option<String>,
     /// What the program wrote, for when Windows has no sentence to put it in.
-    said: String,
+    pub said: String,
 }
 
 fn unescape(s: &str) -> String {
@@ -558,7 +562,7 @@ fn unescape(s: &str) -> String {
 }
 
 /// The few facts needed from one event, as Windows writes it.
-fn entry(xml: &str) -> Option<Entry> {
+pub fn entry(xml: &str) -> Option<Entry> {
     let attribute = |tag: &str, name: &str| {
         let tag = &xml[xml.find(&format!("<{tag} "))?..];
         let tag = &tag[..tag.find('>')?];
@@ -571,7 +575,7 @@ fn entry(xml: &str) -> Option<Entry> {
     let source = attribute("Provider", "Name")?;
     let data: Vec<String> = xml.split("<Data").skip(1).filter_map(|d| Some(unescape(d.split_once('>')?.1.split('<').next()?.trim()))).filter(|d| !d.is_empty()).collect();
     // A crash names the program first. A service can come after the time it was given.
-    let about = matches!(source.as_str(), "Application Error" | "Service Control Manager")
+    let about = matches!(source.as_str(), "Application Error" | "Application Hang" | "Service Control Manager")
         .then(|| data.iter().find(|d| d.contains(char::is_alphabetic)).cloned())
         .flatten();
     Some(Entry { t: chrono::DateTime::parse_from_rfc3339(&attribute("TimeCreated", "SystemTime")?).ok()?.timestamp_millis(), source, id, about, said: data.join(" ").chars().take(600).collect() })
@@ -598,7 +602,7 @@ fn meaning(source: &str, id: u32) -> Option<&'static str> {
 }
 
 /// What a blue screen was about, from the number it leaves in the log.
-fn stop(said: &str) -> Option<&'static str> {
+pub fn stop(said: &str) -> Option<&'static str> {
     let code = u32::from_str_radix(said.split_once("0x")?.1.get(..8)?, 16).ok()?;
     Some(match code {
         0x0A | 0xD1 => "Blue screen: a driver touched memory that wasn't its own. A recently added driver is the usual cause.",
@@ -619,11 +623,22 @@ fn stop(said: &str) -> Option<&'static str> {
 }
 
 /// Hands over each event that fits, newest first, as Windows writes it. None when Windows refuses the log.
-pub fn events(log: Option<&str>, ask: &str, most: usize, mut each: impl FnMut(&str, EVT_HANDLE)) -> Option<()> {
+pub fn events(log: Option<&str>, ask: &str, most: usize, each: impl FnMut(&str, EVT_HANDLE)) -> Option<()> {
+    walk(log, ask, most, EvtQueryReverseDirection.0, each)
+}
+
+/// How far back a log goes.
+pub fn oldest(log: &str) -> Option<i64> {
+    let mut t = None;
+    walk(Some(log), "*", 1, EvtQueryForwardDirection.0, |xml, _| t = t.or_else(|| entry(xml).map(|e| e.t)))?;
+    t
+}
+
+fn walk(log: Option<&str>, ask: &str, most: usize, direction: u32, mut each: impl FnMut(&str, EVT_HANDLE)) -> Option<()> {
     unsafe {
         let log = log.map(HSTRING::from);
         let log = log.as_ref().map_or(PCWSTR::null(), |l| PCWSTR(l.as_ptr()));
-        let found = Handle(EvtQuery(None, log, &HSTRING::from(ask), EvtQueryChannelPath.0 | EvtQueryReverseDirection.0).ok()?);
+        let found = Handle(EvtQuery(None, log, &HSTRING::from(ask), EvtQueryChannelPath.0 | direction).ok()?);
         let mut text = vec![0u16; 40_000];
         let mut read = 0;
         while read < most {

@@ -1,5 +1,6 @@
 mod controller;
 mod capture;
+mod changes;
 mod core_temp;
 mod asrock_lights;
 mod asus_lights;
@@ -1327,6 +1328,11 @@ pub fn run() {
             core.lights.start(move || for_lights.board().map(String::from));
             let (for_tokens, tokens_app) = (core.clone(), app.handle().clone());
             thread::spawn(move || tokens::watch(tokens_app, for_tokens));
+            if let Some(folder) = std::env::current_exe().ok().as_deref().and_then(std::path::Path::parent) {
+                capture::remove_old_log(folder);
+            }
+            let for_changes = core.clone();
+            thread::spawn(move || changes::watch(for_changes));
             let for_news = core.clone();
             thread::spawn(move || news::watch(move || lock(&for_news.settings).auto_news));
             thread::spawn(move || security_watch(for_watch));
@@ -1402,6 +1408,8 @@ pub fn run() {
             get_packet,
             save_packets,
             news::get_news,
+            changes::get_changes,
+            changes::compare_change,
             tokens::get_tokens,
             tokens::add_chats,
             chime::play_chime,

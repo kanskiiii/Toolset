@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Coins, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, MessagesSquare, Satellite, Minus, MonitorDot, Network, Newspaper, Plus, Radar, ScanSearch, ReceiptText, Settings2, Shield, ShieldAlert, TriangleAlert, X, Zap } from "lucide-react";
+import { AppWindow, ArrowDownUp, Bitcoin, Blocks, CalendarClock, Coins, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, MessagesSquare, Satellite, Minus, MonitorDot, Network, Newspaper, Plus, Radar, ScanSearch, ReceiptText, Settings2, Shield, ShieldAlert, TriangleAlert, X, Zap } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snapshot } from "./api";
@@ -31,6 +31,7 @@ const PAGES: { id: PageId; name: string; icon: typeof Cpu; tone: string; view: C
   { id: "bill", name: "Bill", icon: ReceiptText, tone: "#a87408", ...later(() => import("./bill").then((m) => m.BillPage)) },
   { id: "programs", name: "Programs", icon: AppWindow, tone: "#0f8a5f", ...later(() => import("./programs").then((m) => m.ProgramsPage)) },
   { id: "diagnostics", name: "Diagnostics", icon: HeartPulse, tone: "#0f9f8f", ...later(() => import("./diagnostics").then((m) => m.DiagnosticsPage)) },
+  { id: "changes", name: "What changed", icon: CalendarClock, tone: "#3d7de0", ...later(() => import("./changes").then((m) => m.ChangesPage)) },
   { id: "space", name: "Disk space", icon: Blocks, tone: "#e0503a", ...later(() => import("./space").then((m) => m.SpacePage)) },
   { id: "lights", name: "Lighting", icon: Lightbulb, tone: "#c43ad0", ...later(() => import("./lights").then((m) => m.LightsPage)) },
   { id: "screen", name: "Cooler screen", icon: MonitorDot, tone: "#0a8fb0", ...later(() => import("./screen").then((m) => m.ScreenPage)) },

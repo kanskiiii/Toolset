@@ -505,6 +505,11 @@ pub struct Capture {
     state: Arc<Mutex<State>>,
 }
 
+/// Versions 0.7 to 0.10 left Windows' own log of the packets beside the app, up to 512 MB of it.
+pub fn remove_old_log(folder: &std::path::Path) {
+    let _ = std::fs::remove_file(folder.join("PktMon.etl"));
+}
+
 fn pktmon() -> Result<Command, String> {
     let file = std::path::Path::new(&std::env::var("SystemRoot").map_err(|e| e.to_string())?).join(r"System32\PktMon.exe");
     if !file.exists() {
@@ -533,8 +538,9 @@ impl Capture {
         }).build();
         let trace = UserTrace::new().named(SESSION.into()).enable(provider).start_and_process().map_err(|_| "Reading packets needs Ultimate Toolset to run as administrator")?;
         let size = if contents { CONTENTS } else { HEADERS }.to_string();
+        // "real-time" is said to write no file, but it does, so that file goes nowhere.
         let mut monitor = pktmon()?
-            .args(["start", "--capture", "--comp", "nics", "--pkt-size", &size, "--flags", "0x10", "--log-mode", "real-time"])
+            .args(["start", "--capture", "--comp", "nics", "--pkt-size", &size, "--flags", "0x10", "--log-mode", "real-time", "--file-size", "1", "--file-name", "NUL"])
             .spawn()
             .map_err(|e| format!("Windows' Packet Monitor didn't start: {e}"))?;
         thread::sleep(Duration::from_millis(600));
@@ -993,5 +999,19 @@ mod tests {
         thread::sleep(Duration::from_secs(1));
         say += &format!("after stop: {} more\n", lock(&c.kept).seen - seen);
         std::fs::write(std::env::var("SAY").unwrap(), say).unwrap();
+        assert!(!std::path::Path::new("PktMon.etl").exists(), "no packets may land on the drive");
+    }
+
+    #[test]
+    fn only_the_old_log_goes() {
+        let dir = std::env::temp_dir().join(format!("old-log-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["PktMon.etl", "kept.etl"] {
+            std::fs::write(dir.join(f), "x").unwrap();
+        }
+        remove_old_log(&dir);
+        remove_old_log(&dir);
+        assert_eq!((dir.join("PktMon.etl").exists(), dir.join("kept.etl").exists()), (false, true));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -194,6 +194,11 @@ export const lastDiagnosis = () => diagnosis;
 /** What one model used in one day. `cost` is in dollars, null without a public price. */
 export interface Used { day: string; tool: "claude-code" | "claude-chat" | "codex" | "chatgpt"; model: string; calls: number; input: number; write5: number; write1: number; read: number; output: number; cost: number | null }
 
+/** `day_only` when Windows wrote down no time. With `since` it happened some time between that and `t`. */
+export interface Change { key: string; t: number; day_only: boolean; since: number | null; kind: "program" | "driver" | "update" | "startup" | "crash"; what: string; name: string; from: string | null; to: string | null }
+export interface Changes { busy: boolean; error: string | null; refused: string[]; first: number | null; events: Change[] }
+export interface Compared { before_days: number; after_days: number; others: number; rows: { name: string; unit: "degrees" | "percent" | "watts" | "crashes"; before: number | null; after: number | null; verdict: "worse" | "better" | "same" | "unknown" }[] }
+
 /** Gives what comes in while a command still runs. */
 const flow = <T,>(on: (v: T) => void) => { const c = new Channel<T>(); c.onmessage = on; return c; };
 
@@ -268,6 +273,8 @@ export const api = {
   stopPorts: () => invoke<void>("stop_ports"),
   ports: () => invoke<PortView>("get_ports"),
   news: (attacks: boolean) => invoke<News>("get_news", { attacks }),
+  changes: (from: number) => invoke<Changes>("get_changes", { from }),
+  compareChange: (key: string) => invoke<Compared>("compare_change", { key }),
   tokens: () => invoke<{ busy: boolean; error: string | null; used: Used[] }>("get_tokens"),
   addChats: () => invoke<number | null>("add_chats"),
   openStory: (link: string) => invoke<void>("open_story", { link }),

@@ -18,7 +18,13 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 <p align="center"><img src="docs/pictures/current.svg" alt="" width="100%"></p>
 
-## What is new in 0.10
+## What is new in 0.11
+
+- **What changed:** new programs, drivers, Windows updates and startup entries on one line of time, together with your temperatures and crashes. If the PC got worse on Tuesday, you see what was installed on Tuesday.
+- **Before and after:** click any change to compare the days before it with the days after. Temperatures are compared at the same load, so playing more doesn't count as getting hotter.
+- **Packets keeps nothing on your drive.** Earlier versions could leave a log called `PktMon.etl` behind; the [changelog](CHANGELOG.md) says where to look.
+
+### And from 0.10
 
 - **Assistant:** ask why your PC is slow or hot, and get an answer made from the app's own readings. A free AI on your PC can answer, or Claude or ChatGPT with your own key.
 - **Planes by name, and a military filter:** OpenWorld shows which plane it is instead of a code, and can show only military or only civilian ones.
@@ -115,6 +121,7 @@ Not sure what the app can reach? Press **Check my lights**. Each light blinks wh
 | **Hacks and leaks** | Confirmed leaks with the number of accounts, and security news from ten sites, sorted by kind |
 | **Security** | Unusual programs, startup items and firewall rules, each with the reason it was flagged |
 | **Diagnostics** | A health check of heat, drives, crashes, updates and speed, blue screens explained, and a connection test |
+| **What changed** | Programs, drivers, updates, startup entries and crashes on one line of time, with a before and after for each change |
 | **Test bench** | Tests for the keyboard, mouse, screen and sound |
 | **Reports** | What you choose, as PDF, CSV, text or JSON |
 
