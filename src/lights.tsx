@@ -243,13 +243,16 @@ export function LightsPage({ cfg, save }: PageProps) {
   const [picked, setPicked] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [rivals, setRivals] = useState<string[]>([]);
   const latest = useRef(mine), timer = useRef<ReturnType<typeof setTimeout>>(undefined), busy = useRef(false), again = useRef(false);
 
   useEffect(() => {
     const ask = () => void (document.hidden || api.lights().then(setStatus, () => {}));
+    const look = () => void (document.hidden || api.lightRivals().then(setRivals, () => {}));
     api.findLights().then(ask, () => {});
-    const t = setInterval(ask, 1500);
-    return () => clearInterval(t);
+    look();
+    const t = setInterval(ask, 1500), slow = setInterval(look, 10_000);
+    return () => { clearInterval(t); clearInterval(slow); };
   }, []);
 
   /** One at a time and always the newest, so a slow answer can't bring an old colour back. */
@@ -282,6 +285,7 @@ export function LightsPage({ cfg, save }: PageProps) {
     action: "Set it up",
     run: async () => { await api.setupOpenRgb(); set({ openrgb: true, on: true }); },
   });
+  const details = `${status?.details ?? ""}\nOther lighting programs running: ${rivals.join(", ") || "none"}`;
   const nothing = status?.looked && devices.length === 0;
   const waiting = devices.filter((d) => !d.ready && d.through === "windows"), away = devices.filter((d) => !d.ready && d.through === "bluetooth");
 
@@ -295,6 +299,7 @@ export function LightsPage({ cfg, save }: PageProps) {
           <p className="mt-2 max-w-[48ch] text-ink-2">{nothing ? "The app looked in three places and found none it can control. The section below says what to try." : mine.on ? "What moves in the drawing moves on your lights at the same moment." : "Pick something below and see it in the drawing. The real lights change only after you turn this on."}</p>
           <button className={`button press mt-4 flex items-center gap-2 ${mine.on ? "" : "main"}`} disabled={!mine.on && !devices.length} aria-pressed={mine.on} onClick={() => set({ on: !mine.on })}>{mine.on ? <Power size={16} aria-hidden /> : <Lightbulb size={16} aria-hidden />}{mine.on ? "Stop controlling them" : "Control my lights"}</button>
           {(error || status?.problem) && <p role="alert" className="mt-3">{error ? `Not saved: ${error}` : `${status!.problem}. The app keeps trying.`}</p>}
+          {rivals.length > 0 && devices.length > 0 && <p role="status" className="mt-3 max-w-[60ch]" style={{ color: "var(--warn)" }}>{`Also running: ${rivals.join(", ")}.`} It can take the lights back at any time. Close it completely or turn off its lighting, then pick a colour here again.</p>}
           <div className="stay mt-4"><Toggle label="Keep the lights moving when I close the window" hint="The app then stays as a small icon near the clock and keeps measuring. Click the icon to open it, right-click it to quit." value={cfg.keep_lights} save={(keep_lights) => save({ keep_lights })} /></div>
           <p className="mt-3 text-[13px] text-ink-2">After you restart the PC, your lights come back when the app opens. It can start with Windows: Settings, General. Nothing is saved permanently on your hardware.</p>
         </div>
@@ -344,8 +349,8 @@ export function LightsPage({ cfg, save }: PageProps) {
             <p><b className="text-ink">One program at a time.</b> Close MSI Center, Armoury Crate, RGB Fusion or iCUE while this app controls your lights. Two programs on one controller fight over it.</p>
             <p><b className="text-ink">Before you plug anything in.</b> Turn the PC off at the wall. A 3-pin 5 V plug goes only into a 3-pin header. The 4-pin one has 12 V, which would destroy those lights.</p>
             <p><b className="text-ink">Still nothing?</b> Copy these details and send them to whoever helps you. They hold the names of your board and its lighting parts, and nothing about you.</p>
-            <pre className="selectable whitespace-pre-wrap rounded-xl p-3 text-[12px]" style={{ background: "var(--well)" }} translate="no">{status?.details}</pre>
-            <button className="button press flex items-center gap-2" onClick={() => void navigator.clipboard.writeText(status?.details ?? "").then(() => setCopied(true), () => setCopied(false))}><Copy size={15} aria-hidden />{copied ? "Copied" : "Copy the details"}</button>
+            <pre className="selectable whitespace-pre-wrap rounded-xl p-3 text-[12px]" style={{ background: "var(--well)" }} translate="no">{details}</pre>
+            <button className="button press flex items-center gap-2" onClick={() => void navigator.clipboard.writeText(details).then(() => setCopied(true), () => setCopied(false))}><Copy size={15} aria-hidden />{copied ? "Copied" : "Copy the details"}</button>
           </div>
         </details>
       </Pane>

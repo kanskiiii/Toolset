@@ -1,10 +1,12 @@
 //! OpenWorld: public data about the world. Each source is contacted only while its layer is on, or for a country
 //! or network the user picked. Requests hold only that choice, never anything about this PC or its connections.
 use crate::geo::{self, Place, Problem};
+use crate::planes::{Plane, Planes};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
+use std::path::Path;
 use std::net::IpAddr;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -28,8 +30,8 @@ struct Slot {
     next: Option<Instant>,
 }
 
-#[derive(Default)]
 pub struct World {
+    planes: Planes,
     slots: Mutex<HashMap<String, Arc<Mutex<Slot>>>>,
 }
 
@@ -72,15 +74,18 @@ fn list(v: &Value) -> impl Iterator<Item = &Value> {
     v.as_array().into_iter().flatten()
 }
 
-fn aircraft(v: &Value) -> Option<(i64, Value)> {
+fn aircraft(v: &Value, about: impl FnOnce(&HashSet<String>) -> Option<HashMap<String, Plane>>) -> Option<(i64, Value)> {
     let at = v["time"].as_i64()? * 1000;
+    let known = about(&list(&v["states"]).filter_map(|s| Some(s[0].as_str()?.to_string())).collect());
     let items = list(&v["states"]).filter_map(|s| {
+        let plane = known.as_ref().map(|k| k.get(s[0].as_str().unwrap_or("")).cloned().unwrap_or_default());
         let (lon, lat) = spot(&s[5], &s[6])?;
         Some(json!({
             "id": s[0], "name": s[1].as_str().map(str::trim).filter(|n| !n.is_empty()), "country": s[2], "lon": lon, "lat": lat,
             // The height from pressure is what pilots and controllers use. The satellite one fills in when it is missing.
             "height": s[7].as_f64().or(s[13].as_f64()), "ground": s[8], "speed": s[9], "track": s[10], "climb": s[11],
             "t": s[3].as_i64().or(s[4].as_i64()).map(|t| t * 1000),
+            "plane": plane.as_ref().and_then(|p| p.kind.as_ref()), "sign": plane.as_ref().and_then(|p| p.sign.as_ref()), "military": plane.as_ref().map(|p| p.military),
         }))
     });
     Some((at, items.collect()))
@@ -157,11 +162,11 @@ fn frame(path: &str) -> bool {
 const UNREADABLE: &str = "The source answered in a form this version doesn't know";
 
 /// One layer from its source, and how many seconds until it may be asked again.
-fn load(name: &str) -> Result<(Result<(i64, Value), String>, u64), String> {
+fn load(name: &str, planes: &Planes) -> Result<(Result<(i64, Value), String>, u64), String> {
     let read = |r: Result<Option<(i64, Value)>, String>| r.and_then(|v| v.ok_or_else(|| UNREADABLE.to_string()));
     Ok(match name {
         // Free use allows 100 pictures of the whole sky a day.
-        "aircraft" => (read(fetch_json("https://opensky-network.org/api/states/all").map(|v| aircraft(&v))), 290),
+        "aircraft" => (read(fetch_json("https://opensky-network.org/api/states/all").map(|v| aircraft(&v, |codes| planes.about(codes)))), 290),
         "ships" => {
             let both = fetch_json("https://meri.digitraffic.fi/api/ais/v1/locations")
                 .and_then(|p| Ok((p, fetch_json("https://meri.digitraffic.fi/api/ais/v1/vessels")?)));
@@ -265,6 +270,10 @@ fn network(n: u32) -> Result<Value, String> {
 }
 
 impl World {
+    pub fn new(dir: &Path) -> Self {
+        Self { planes: Planes::new(dir), slots: Mutex::default() }
+    }
+
     /// Answers from memory until `wait` seconds have passed. Two callers of one thing never ask the source twice.
     fn keep(&self, key: String, load: impl FnOnce() -> (Result<(i64, Value), String>, u64)) -> Layer {
         let slot = lock(&self.slots).entry(key).or_default().clone();
@@ -285,7 +294,7 @@ impl World {
         if !["aircraft", "ships", "quakes", "events", "weather", "rain"].contains(&name) {
             return Err("There is no layer by that name".into());
         }
-        Ok(self.keep(name.into(), || load(name).unwrap_or_else(|e| (Err(e), 60))))
+        Ok(self.keep(name.into(), || load(name, &self.planes).unwrap_or_else(|e| (Err(e), 60))))
     }
 
     /// `number` is the ISO number the map shapes use.
@@ -334,10 +343,14 @@ mod tests {
             ["ab1644", "UAL382  ", "United States", 1798571940, 1798571949, -87.2, 36.2, null, false, 182.4, 240.2, 0, null, 10248.9, "6502", false, 0],
             ["39de4f", "", "France", null, 1798571949, null, null, null, true, 0, null, null, null, null, null, false, 0],
             ["39de50", "        ", "France", null, 1798571949, 2.0, 191.0, null, true, 0, null, null, null, null, null, false, 0]]});
-        let (at, items) = aircraft(&v).unwrap();
+        let named = |_: &HashSet<String>| Some([("ab1644".to_string(), Plane { kind: Some("Airbus A-320".into()), sign: None, military: false })].into());
+        let (at, items) = aircraft(&v, named).unwrap();
+        assert_eq!((&items[0]["plane"], &items[0]["military"]), (&json!("Airbus A-320"), &json!(false)));
+        // Without the list nothing is said about it.
+        assert!(aircraft(&v, |_| None).unwrap().1[0]["military"].is_null());
         assert_eq!((at, items.as_array().unwrap().len()), (1798571949000, 1));
         assert_eq!((&items[0]["name"], &items[0]["height"], &items[0]["t"]), (&json!("UAL382"), &json!(10248.9), &json!(1798571940000i64)));
-        assert!(aircraft(&json!({"error": "no"})).is_none());
+        assert!(aircraft(&json!({"error": "no"}), |_| None).is_none());
     }
 
     #[test]
@@ -381,7 +394,7 @@ mod tests {
 
     #[test]
     fn sources_are_asked_once_and_old_data_survives_a_failure() {
-        let w = World::default();
+        let w = World::new(Path::new(""));
         let asked = std::cell::Cell::new(0);
         let good = || { asked.set(asked.get() + 1); (Ok((7, json!([1]))), 100) };
         assert_eq!((w.keep("a".into(), good).at, w.keep("a".into(), good).at, asked.get()), (7, 7, 1));
@@ -400,7 +413,7 @@ mod tests {
     #[test]
     #[ignore]
     fn live_sources_answer() {
-        let w = World::default();
+        let w = World::new(&std::env::temp_dir());
         std::thread::scope(|s| {
             for name in ["aircraft", "ships", "quakes", "events", "weather", "rain"] {
                 let w = &w;

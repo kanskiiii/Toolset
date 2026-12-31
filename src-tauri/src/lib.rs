@@ -3,6 +3,7 @@ mod capture;
 mod core_temp;
 mod asrock_lights;
 mod asus_lights;
+mod assistant;
 mod maker_lights;
 mod msi_lights;
 mod msi_more_lights;
@@ -31,6 +32,7 @@ mod modules;
 mod net;
 mod news;
 mod ports;
+mod planes;
 mod power;
 mod programs;
 mod report;
@@ -580,6 +582,12 @@ fn find_bluetooth_lights() -> Result<Vec<bluetooth_lights::Strip>, String> {
 #[tauri::command]
 fn find_lights(core: Shared) {
     core.lights.look();
+}
+
+/// Other programs that may take the lights back.
+#[tauri::command(async)]
+fn light_rivals() -> Vec<&'static str> {
+    programs::names().map(|all| lights::rivals(all.values().map(|p| p.1.as_str()))).unwrap_or_default()
 }
 
 /// Blinks one light for a few seconds, if the app controls them.
@@ -1277,7 +1285,7 @@ pub fn run() {
                 scanning: Mutex::default(),
                 geo: Geo::new(dir.join("geo")),
                 threats: Threats::new(dir.join("threats")),
-                world: World::default(),
+                world: World::new(&dir),
                 core_temp: Default::default(),
                 screen: screen::Engine::open(&dir),
                 lights: Default::default(),
@@ -1327,6 +1335,16 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            assistant::ask,
+            assistant::stop_answer,
+            assistant::get_assistant,
+            assistant::get_readings,
+            assistant::set_key,
+            assistant::open_key_page,
+            assistant::setup_ollama,
+            assistant::start_ollama,
+            assistant::load_model,
+            assistant::stop_model,
             get_snapshot,
             get_inventory,
             get_history,
@@ -1347,6 +1365,7 @@ pub fn run() {
             get_lights,
             setup_openrgb,
             test_light,
+            light_rivals,
             draw_light,
             save_settings,
             delete_history,

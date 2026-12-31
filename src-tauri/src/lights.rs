@@ -521,6 +521,7 @@ impl Engine {
         let mut others = vec![];
         let mut strips: Vec<Strip> = vec![];
         let mut asked = Lights::default();
+        let mut claimed = Instant::now();
         let maker = model.as_deref().and_then(board_maker);
         let mut parts = String::new();
         let mut helper = Helper::default();
@@ -581,8 +582,15 @@ impl Engine {
             }
 
             // What the user picks always takes, whatever happened to the controller before.
-            if asked != want {
+            let picked = asked != want;
+            if picked {
                 asked.clone_from(&want);
+                rig.send_again();
+            }
+            // Not for every step of a slider, because some lights flash at it.
+            if want.on && (picked || test.is_some()) && claimed.elapsed() > Duration::from_secs(5) {
+                claimed = Instant::now();
+                rig.usb.iter_mut().for_each(|c| c.1.claim());
                 rig.send_again();
             }
             let mut problem = None;
@@ -623,10 +631,11 @@ impl Engine {
                 others: needs_openrgb(&others, maker, rig.has_board()),
                 asrock: rig.asrock.is_some(),
                 details: format!(
-                    "Board: {}\nUSB lighting parts: {parts}\n{}{}Lights: {}",
+                    "Board: {}\nUSB lighting parts: {parts}\n{}{}{}Lights: {}",
                     model.as_deref().unwrap_or("unknown"),
                     rig.asrock.as_ref().map(|a| a.about() + "\n").unwrap_or_default(),
                     rig.msi_says,
+                    rig.usb.iter().map(|c| c.1.about()).collect::<String>(),
                     rig.devices.iter().map(|d| format!("{} ({})", d.found.name, d.found.through)).collect::<Vec<_>>().join(", "),
                 ),
             };
@@ -643,10 +652,25 @@ impl Engine {
     }
 }
 
+/// Programs that set the lights too, by how the names of their processes begin. Many of them go on without a window.
+const RIVALS: [(&str, &str); 16] = [
+    ("ledkeeper", "MSI Center"), ("mystic", "MSI Center"), ("msi center", "MSI Center"), ("msi.central", "MSI Center"), ("msi_central", "MSI Center"), ("dragoncenter", "Dragon Center"),
+    ("lightingservice", "Armoury Crate"), ("armourycrate", "Armoury Crate"), ("rgbfusion", "RGB Fusion"), ("omen", "OMEN Gaming Hub"), ("icue", "iCUE"), ("signalrgb", "SignalRGB"),
+    ("asrrgbled", "Polychrome Sync"), ("asrpolychrome", "Polychrome Sync"), ("legionzone", "Legion Zone"), ("jackrgb", "JackRGB"),
+];
+
+/// Those that run now.
+pub fn rivals<'a>(processes: impl Iterator<Item = &'a str>) -> Vec<&'static str> {
+    let all: Vec<_> = processes.map(str::to_ascii_lowercase).collect();
+    let mut found: Vec<_> = RIVALS.iter().filter(|r| all.iter().any(|p| p.starts_with(r.0))).map(|r| r.1).collect();
+    found.dedup();
+    found
+}
+
 /// Makers whose lighting may need OpenRGB, and every lighting part's numbers. The rest of the name can hold a serial number.
 fn usb_parts(names: &[String]) -> (Vec<&'static str>, String) {
-    const MAKERS: [(&str, &str); 10] = [
-        ("048d", ""), ("26ce", ""), ("0b05", "Asus"), ("0db0", "MSI"), ("1462", "MSI"), ("1b1c", "Corsair"), ("1e71", "NZXT"), ("0cf2", "Lian Li"), ("2516", "Cooler Master"), ("264a", "Thermaltake"),
+    const MAKERS: [(&str, &str); 12] = [
+        ("048d", ""), ("26ce", ""), ("103c", ""), ("17ef", ""), ("0b05", "Asus"), ("0db0", "MSI"), ("1462", "MSI"), ("1b1c", "Corsair"), ("1e71", "NZXT"), ("0cf2", "Lian Li"), ("2516", "Cooler Master"), ("264a", "Thermaltake"),
     ];
     let mut parts: Vec<(&str, String)> = names
         .iter()
@@ -750,6 +774,12 @@ mod tests {
         want.own.insert("x".into(), Light { effect: Effect::Fire, ..Default::default() });
         assert_eq!(one.wish(&want, None).effect, Effect::Fire);
         assert_eq!((one.wish(&want, Some("x")), one.wish(&want, Some("y")).effect), (test_light(), Effect::Fire));
+    }
+
+    #[test]
+    fn other_lighting_programs_are_noticed() {
+        assert_eq!(rivals(["LEDKeeper2.exe", "explorer.exe", "Mystic_Light_Service.exe", "iCUE.exe"].into_iter()), ["MSI Center", "iCUE"]);
+        assert!(rivals(["Ultimate Toolset.exe", "OpenRGB.exe", "gcc.exe"].into_iter()).is_empty());
     }
 
     #[test]

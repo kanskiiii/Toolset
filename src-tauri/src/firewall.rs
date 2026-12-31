@@ -4,12 +4,13 @@ use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::net::IpAddr;
 use std::path::Path;
+use std::sync::Once;
 use windows::Win32::Foundation::{VARIANT_BOOL, VARIANT_TRUE};
 use windows::Win32::NetworkManagement::WindowsFirewall::{
     INetFwPolicy2, INetFwRule, NET_FW_ACTION_ALLOW, NET_FW_ACTION_BLOCK, NET_FW_PROFILE_TYPE2, NET_FW_RULE_DIR_IN, NET_FW_RULE_DIR_OUT,
     NetFwPolicy2, NetFwRule,
 };
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage};
 use windows::Win32::System::Ole::IEnumVARIANT;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Shell::SHLoadIndirectString;
@@ -73,9 +74,10 @@ fn said(e: windows::core::Error) -> String {
 }
 
 fn policy() -> Result<INetFwPolicy2, String> {
+    static COM: Once = Once::new();
     unsafe {
-        // Already being set up on this thread is fine.
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        // For good, not for this thread: Windows would take COM away when the thread ends, also from others in the middle of a question.
+        COM.call_once(|| drop(CoIncrementMTAUsage()));
         CoCreateInstance(&NetFwPolicy2, None, CLSCTX_INPROC_SERVER).map_err(said)
     }
 }

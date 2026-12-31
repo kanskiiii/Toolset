@@ -15,6 +15,10 @@ pub const STRIP: usize = 40;
 /// The third fan output takes more, and shows the same pattern again after the first lights.
 const LONG_STRIP: usize = 120;
 
+/// Where the settings hold the effect of the lights on the board, and the one that means single colours from a program.
+const LEAD: usize = 74;
+const LISTENS: u8 = 0x25;
+
 const RGB1: u8 = 1;
 const RGB2: u8 = 2;
 const FANS1: u8 = 4;
@@ -116,7 +120,7 @@ fn single_lights() -> [u8; SETTINGS] {
     (p[35], p[46], p[41], p[52]) = (0x29, 0x29, STRIP as u8, STRIP as u8);
     (p[57], p[61], p[63]) = (0x29, 0x82, LONG_STRIP as u8);
     // The lights on the board lead, and every other output follows them.
-    (p[74], p[78], p[82]) = (0x25, 0x29 | 0x80, 0xBF);
+    (p[LEAD], p[78], p[82]) = (LISTENS, 0x29 | 0x80, 0xBF);
     p
 }
 
@@ -135,6 +139,8 @@ pub struct Msi {
     colors: [u8; COLORS],
     settings: [u8; SETTINGS],
     begun: bool,
+    /// The effect the board had before it was told to listen, and after.
+    effects: Option<[Option<u8>; 2]>,
     changed: bool,
 }
 
@@ -182,17 +188,34 @@ impl Msi {
                 colors: no_colors(),
                 settings: plain(),
                 begun: false,
+                effects: None,
                 changed: false,
             };
             return (Some(me), why);
         }
         (None, why)
     }
+
+    /// What the lights on the board show now, as the controller tells it.
+    fn effect(&self) -> Option<u8> {
+        let mut now = [0; 1024];
+        now[0] = 0x52;
+        get_feature(&self.file, &mut now).ok().map(|_| now[LEAD])
+    }
 }
 
 impl Controller for Msi {
     fn places(&self) -> Vec<Place> {
         self.zones.iter().map(|z| Place::new(z.name, z.about, z.lights)).collect()
+    }
+
+    fn about(&self) -> String {
+        let text = |e: Option<u8>| e.map_or("no answer".into(), |e| if e == LISTENS { "listens to the app".into() } else { format!("effect {e}") });
+        self.effects.map(|[before, after]| format!("MSI lights before: {}, after: {}\n", text(before), text(after))).unwrap_or_default()
+    }
+
+    fn claim(&mut self) {
+        self.begun = false;
     }
 
     /// Kept until `finish`, because one message holds every output.
@@ -210,11 +233,15 @@ impl Controller for Msi {
         }
         let refused = |e| format!("The lighting controller on the MSI board refused: {e}");
         if self.single {
+            let before = (!self.begun).then(|| self.effect());
             if !self.begun {
                 set_feature(&self.file, &single_lights()).map_err(refused)?;
                 self.begun = true;
             }
             set_feature(&self.file, &self.colors).map_err(refused)?;
+            if let Some(before) = before {
+                self.effects = Some([before, self.effect()]);
+            }
         } else {
             set_feature(&self.file, &self.settings).map_err(refused)?;
         }

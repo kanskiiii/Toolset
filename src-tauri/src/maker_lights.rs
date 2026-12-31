@@ -1,8 +1,10 @@
-//! Lighting controllers on boards from Lenovo (Legion), HP (Omen 30L) and JGINYUE. Nothing is saved to them.
+//! Lighting controllers on boards from Lenovo (Legion), HP (Omen 25L, 30L and others) and JGINYUE. Nothing is saved to them.
 use crate::board_lights::{caps, exchange, interfaces, open_for_messages, set_feature};
 use crate::controller::{Controller, Place, repeat};
 use crate::effects::Rgb;
 use std::fs::File;
+use std::thread::sleep;
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
@@ -66,7 +68,8 @@ impl Kind {
             }
             Kind::Hp => {
                 let n = place as u8 + 1;
-                vec![Send::Message(filled(58, &[(2, &[0x12, 4, 1, 1]), (8 + place * 4, &[100, r, g, b]), (0x30, &[100, 4]), (0x36, &[n, 1])]))]
+                // The steady colour of HP's own program. Mode 4 is its sound effect, and an Omen 25L stayed dark in it.
+                vec![Send::Message(filled(58, &[(2, &[0x12, 1, 1, 1]), (8, &[r, g, b].repeat(place + 1)), (0x30, &[100, 2]), (0x36, &[n, 1])]))]
             }
             Kind::Jginyue => vec![Send::Feature(filled(302, &[(0, &[4, place as u8 + 1]), (2, &repeat(colors, LONGEST))]))],
         }
@@ -81,9 +84,16 @@ impl Kind {
     }
 }
 
+/// HP made two versions of its controller. The longer messages have a number and their length in front.
+fn long_form(message: &mut [u8]) {
+    message[..2].copy_from_slice(&[1, 62]);
+}
+
 pub struct Maker {
     kind: Kind,
     file: File,
+    /// The length of a message to the controller.
+    size: u16,
     changed: bool,
 }
 
@@ -96,7 +106,8 @@ impl Maker {
             if kind == Kind::Lenovo && caps(&file).is_none_or(|c| (c.UsagePage, c.Usage) != (0xFF89, 0xCC)) {
                 return None;
             }
-            let me = Self { kind, file, changed: false };
+            let size = caps(&file).map_or(0, |c| c.OutputReportByteLength);
+            let me = Self { kind, file, size, changed: false };
             me.send(kind.begin()).ok()?;
             Some(me)
         })
@@ -106,13 +117,27 @@ impl Maker {
         all.into_iter()
             .try_for_each(|s| match s {
                 Send::Feature(p) => set_feature(&self.file, &p).map_err(|e| e.to_string()),
-                Send::Message(p) => exchange(&self.file, &p, None).map_err(|e| e.message()),
+                Send::Message(mut p) => {
+                    if self.kind == Kind::Hp && self.size > 58 {
+                        long_form(&mut p);
+                    }
+                    exchange(&self.file, &p, None).map_err(|e| e.message())?;
+                    if self.kind == Kind::Hp {
+                        // The makers of other programs for it had to pause too.
+                        sleep(Duration::from_millis(20));
+                    }
+                    Ok(())
+                }
             })
             .map_err(|e| format!("The lighting controller refused: {e}"))
     }
 }
 
 impl Controller for Maker {
+    fn claim(&mut self) {
+        let _ = self.send(self.kind.begin());
+    }
+
     fn places(&self) -> Vec<Place> {
         self.kind.places()
     }
@@ -123,6 +148,10 @@ impl Controller for Maker {
         }
         self.changed = true;
         self.send(self.kind.show(place, colors))
+    }
+
+    fn about(&self) -> String {
+        format!("Lighting controller: {:?}, messages of {} bytes\n", self.kind, self.size)
     }
 
     fn finish(&mut self) -> Result<(), String> {
@@ -146,8 +175,10 @@ mod tests {
                 assert!(!kind.show(i, &[[1, 2, 3]]).is_empty());
             }
         }
-        let hp = bytes(&Kind::Hp.show(6, &[[1, 2, 3]])[0]);
-        assert_eq!((&hp[..6], &hp[32..36], &hp[0x30..0x32], &hp[0x36..]), (&[0, 0, 0x12, 4, 1, 1][..], &[100, 1, 2, 3][..], &[100, 4][..], &[7, 1, 0, 0][..]));
+        let mut hp = bytes(&Kind::Hp.show(6, &[[1, 2, 3]])[0]);
+        assert_eq!((&hp[..6], &hp[26..30], &hp[0x30..0x32], &hp[0x36..]), (&[0, 0, 0x12, 1, 1, 1][..], &[1, 2, 3, 0][..], &[100, 2][..], &[7, 1, 0, 0][..]));
+        long_form(&mut hp);
+        assert_eq!((hp.len(), &hp[..4]), (58, &[1, 62, 0x12, 1][..]));
         let lenovo = Kind::Lenovo.show(5, &[[1, 2, 3]]);
         assert_eq!((&bytes(&lenovo[0])[..8], &bytes(&lenovo[1])[33..40]), (&[0xCC, 0x17, 1, 2, 4, 1, 2, 3][..], &[0x17, 1, 2, 4, 1, 2, 3][..]));
         // 0x5E would save.

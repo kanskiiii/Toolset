@@ -1,3 +1,4 @@
+use crate::assistant::Choice;
 use crate::lights::{Lights, rgb};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
@@ -27,6 +28,8 @@ pub struct Settings {
     pub currency: String,
     /// Cryptocurrencies with the user's star, by CoinGecko's names for them.
     pub coins: Vec<String>,
+    /// Who answers on the Assistant page.
+    pub ask: Choice,
     /// The user asked for Core Temp to come and go with the app.
     pub start_core_temp: bool,
     /// Scan the home network while the Devices page is open.
@@ -64,6 +67,7 @@ impl Default for Settings {
             retention_days: 30,
             currency: "PLN".into(),
             coins: vec![],
+            ask: Choice::default(),
             start_core_temp: true,
             auto_scan: true,
             check_updates: true,
@@ -107,6 +111,7 @@ impl Settings {
             return Err("A colour must look like #7a3cff".into());
         }
         self.lights.validate()?;
+        self.ask.validate()?;
         if let Some((lat, lon)) = self.home {
             within(lat, -90.0, 90.0, "Latitude")?;
             within(lon, -180.0, 180.0, "Longitude")?;
@@ -163,7 +168,8 @@ mod tests {
 
     #[test]
     fn nonsense_is_rejected() {
-        let bad: [fn(&mut Settings); 14] = [
+        let bad: [fn(&mut Settings); 15] = [
+            |s| s.ask.claude = "claude-1".into(),
             |s| s.language = "xx".into(),
             |s| s.lights.light.speed = 11,
             |s| s.glows[0] = "red".into(),

@@ -1,5 +1,21 @@
 # What is new
 
+## 0.10.0
+
+**New**
+- **Assistant:** ask why your PC is slow or hot, and get an answer made from the app's own readings and health check
+- **You choose who answers:** a free AI that runs on your PC through Ollama, or Claude or ChatGPT with your own key. Paid answers show what they cost
+- **It only reads:** it can't change anything on your PC, and the page shows the exact text it gets
+- **Military or civilian planes:** on OpenWorld you can show all planes, only civilian ones or only military ones. Military planes are red and bigger, and they get their own list
+- **Planes have names:** the map says "Boeing 737-800" instead of a code, with the flight number and what is painted on the plane
+
+**Fixed**
+- **HP Omen lights:** the lights could go dark and stay dark. The app now sends colours the way HP's own program does, and knows both versions of the controller. This still needs a try on a real Omen
+- **MSI, Asus and Jginyue lights:** when MSI Center or another program took the lights over, the app's colours were ignored without a word. Now the app takes the lights back when you pick something or press Test
+- **The Lighting page warns** when another lighting program is running, and names it. The details you can copy say so too
+- When a lighting controller or cooler screen refuses a message, the app shows the real reason
+- A rare freeze or crash that could happen when the firewall page and another check asked Windows something at the same moment
+
 ## 0.9.1
 
 **Better**

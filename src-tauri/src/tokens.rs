@@ -140,6 +140,11 @@ fn cost(u: &Used) -> Option<f64> {
     Some(sum * if u.fast { 2.0 } else { 1.0 } / 1e6)
 }
 
+/// What one short question to a model cost.
+pub fn dollars(model: &str, input: u64, read: u64, output: u64) -> Option<f64> {
+    cost(&Used { model: model.into(), input, read, output, ..Default::default() })
+}
+
 /// Puts prices on the groups from the database and joins those that differ only in price.
 fn priced(groups: Vec<Used>) -> Vec<Used> {
     let mut all: Vec<Used> = Vec::new();

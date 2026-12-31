@@ -42,6 +42,8 @@ struct Zone {
 pub struct Asus {
     line: Line,
     zones: Vec<Zone>,
+    /// Tell every channel that its colours come from the app.
+    claims: Vec<Message>,
 }
 
 impl Asus {
@@ -84,7 +86,7 @@ impl Asus {
         if zones.is_empty() {
             return Err("The Asus lighting controller has no lights".into());
         }
-        if whole {
+        let claims: Vec<_> = if whole {
             // The simpler of its two languages. An answer may or may not come.
             let _ = line(&message(&[0x52, 0x53, 0x00, 0x01]), true);
             let mut channels = vec![];
@@ -99,19 +101,24 @@ impl Asus {
             if channels.is_empty() {
                 channels = (0..zones.len() as u8).collect();
             }
-            for channel in channels {
-                line(&message(&[0x35, channel, 0, 0, DIRECT]), false)?;
-            }
+            channels.iter().map(|&c| message(&[0x35, c, 0, 0, DIRECT])).collect()
         } else {
-            for channel in 0..headers {
-                line(&message(&[0x3B, channel, 0, DIRECT]), false)?;
-            }
+            (0..headers).map(|c| message(&[0x3B, c, 0, DIRECT])).collect()
+        };
+        for m in &claims {
+            line(m, false)?;
         }
-        Ok(Self { line, zones })
+        Ok(Self { line, zones, claims })
     }
 }
 
 impl Controller for Asus {
+    fn claim(&mut self) {
+        for m in &self.claims {
+            let _ = (self.line)(m, false);
+        }
+    }
+
     fn places(&self) -> Vec<Place> {
         self.zones.iter().map(|z| Place::new(z.name, z.about, z.lights)).collect()
     }

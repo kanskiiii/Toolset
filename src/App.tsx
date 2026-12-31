@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Coins, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, Satellite, Minus, MonitorDot, Network, Newspaper, Plus, Radar, ScanSearch, ReceiptText, Settings2, Shield, ShieldAlert, TriangleAlert, X, Zap } from "lucide-react";
+import { AppWindow, ArrowDownUp, Bitcoin, Blocks, Coins, Cpu, Earth, FileText, FlaskConical, HeartPulse, LayoutDashboard, Lightbulb, MessagesSquare, Satellite, Minus, MonitorDot, Network, Newspaper, Plus, Radar, ScanSearch, ReceiptText, Settings2, Shield, ShieldAlert, TriangleAlert, X, Zap } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { api, degrees, speed, useSnapshot, useWarnings, type Settings, type Snapshot } from "./api";
@@ -19,6 +19,7 @@ const network = () => import("./network");
 /** `group` starts a new block in the sidebar. `live` is the one number worth seeing from every page. */
 const PAGES: { id: PageId; name: string; icon: typeof Cpu; tone: string; view: ComponentType<PageProps>; ready?: () => void; group?: string; live?: (s: Snapshot) => string | null }[] = [
   { id: "overview", name: "Overview", icon: LayoutDashboard, tone: "#3f7bf5", view: Overview },
+  { id: "assistant", name: "Assistant", icon: MessagesSquare, tone: "#8a4df0", ...later(() => import("./assistant").then((m) => m.AssistantPage)) },
   { id: "devices", name: "Devices", icon: Network, tone: "#0a9a86", ...later(() => network().then((m) => m.DevicesPage)), group: "Network" },
   { id: "traffic", name: "Traffic", icon: ArrowDownUp, tone: "#7a5cf0", ...later(() => network().then((m) => m.TrafficPage)), live: (s) => (s.traffic.down_bps == null ? null : speed(s.traffic.down_bps + (s.traffic.up_bps ?? 0))) },
   { id: "packets", name: "Packets", icon: ScanSearch, tone: "#2f8f6b", ...later(() => import("./packets").then((m) => m.PacketsPage)) },

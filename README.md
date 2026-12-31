@@ -18,7 +18,14 @@ Ultimate Toolset puts what usually takes many small programs into one: temperatu
 
 <p align="center"><img src="docs/pictures/current.svg" alt="" width="100%"></p>
 
-## What is new in 0.9
+## What is new in 0.10
+
+- **Assistant:** ask why your PC is slow or hot, and get an answer made from the app's own readings. A free AI on your PC can answer, or Claude or ChatGPT with your own key.
+- **Planes by name, and a military filter:** OpenWorld shows which plane it is instead of a code, and can show only military or only civilian ones.
+- **HP Omen lights:** a fix for lights that went dark and stayed dark. It hasn't been tried on a real Omen yet.
+- **MSI and Asus lights:** the app takes them back after another lighting program took them over, and warns you when one is running.
+
+### And from 0.9
 
 - **AI tokens:** see how many tokens Claude Code and Codex used on this PC and what they would cost at API prices, by day and by model. It counts by itself, and nothing leaves your PC.
 - **Your normal chats too:** save the data file from Claude or ChatGPT in Downloads, and the app finds it and estimates the rest.
@@ -93,6 +100,7 @@ Not sure what the app can reach? Press **Check my lights**. Each light blinks wh
 
 | Section | What you get |
 |---|---|
+| **Assistant** | Answers questions about your PC from its readings, on your PC or with your own Claude or ChatGPT key |
 | **Devices** | What is on your home network, scanned when you open the page |
 | **Traffic** | Which app uses the connection, and how much each day |
 | **Packets** | What goes in and out of this PC, with filters, details and a file for Wireshark |
@@ -158,7 +166,7 @@ Your readings and settings are in a `data` folder beside the program. The uninst
 
 - Made for and tested on one Windows 11 PC. Other PCs may show less. Tell me in [Issues](https://github.com/kanskiiii/Toolset/issues).
 - **Graphics cards:** NVIDIA, AMD and Intel. Power is read on NVIDIA and AMD cards. AMD and Intel support is new and hasn't been tried on real cards yet.
-- **Lights:** tried on one Gigabyte board, where they work. By their makers' lighting controllers the app also reaches other Gigabyte boards, MSI, Asus, newer ASRock boards, and Lenovo Legion and HP Omen PCs. None of those has been confirmed on a real PC yet, and on the one ASRock board tried, the lights didn't react. Older boards, graphics cards, memory and other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which the app can set up for you.
+- **Lights:** tried on one Gigabyte board, where they work. By their makers' lighting controllers the app also reaches other Gigabyte boards, MSI, Asus, newer ASRock boards, and Lenovo Legion and HP Omen PCs. None of those has been confirmed on a real PC yet, and on the one ASRock board tried, the lights didn't react. On one HP Omen they went dark, which 0.10 should fix. Older boards, graphics cards, memory and other brands go through Windows Dynamic Lighting or [OpenRGB](https://openrgb.org), which the app can set up for you.
 - **Cooler screens:** Corsair, NZXT, DeepCool, Lian Li, Thermalright, Thermaltake and LovingCool over USB, small USB screens for inside the case, and any small screen that Windows sees as a monitor. The app lists which models. None has been tried on a real cooler yet, so please tell me how it goes.
 - **Bluetooth light boxes:** a few common kinds. Not tried on real ones yet. A box that only listens to its own radio or infrared remote can't be reached by a PC. Often a sync button on that remote hands the lights to the motherboard.
 - **Packets:** tried with a network cable on Windows 11. Wi-Fi and Windows 10 are untested.
@@ -194,8 +202,10 @@ The rest happens only when you open a page or ask for it:
 - **Smart plug:** a request to the address you enter.
 - **Location data:** a download of about 65 MB from download.db-ip.com. Your connections are never sent.
 - **Threat list:** a small download from www.spamhaus.org.
-- **OpenWorld**, for a layer you turn on, while its page is open: OpenSky Network, Digitraffic, Open-Meteo, RainViewer, USGS and NASA. They see your IP address, and NASA and RainViewer see which part of the map you look at. With **Countries and networks** on, the country you click goes to the World Bank, RIPE NCC and PeeringDB. An address or network number you type into the search goes to RIPE NCC.
+- **OpenWorld**, for a layer you turn on, while its page is open: OpenSky Network, Digitraffic, Open-Meteo, RainViewer, USGS and NASA. For the names of planes it downloads a list of about 9 MB from github.com when you turn on Aircraft, and again after 30 days. They see your IP address, and NASA and RainViewer see which part of the map you look at. With **Countries and networks** on, the country you click goes to the World Bank, RIPE NCC and PeeringDB. An address or network number you type into the search goes to RIPE NCC.
 - **Crypto**, while its page is open: CoinGecko. It sees your IP address, your currency and which coins you look at.
+- **Assistant**, when you ask it something: with the AI on your PC, nothing is sent. With your own key, your question, the conversation and the readings go to Anthropic or OpenAI, whichever you picked. The readings hold your parts, the busiest programs, the health check and Windows' error counts, but no files, websites, addresses or your name. The page shows the exact text. Saving a key sends it to its maker once to check it. It is kept in Windows' own store for passwords (Credential Manager), and you can remove it on the page.
+- **Ollama** and its AI model, if you agree to get them: winget downloads the program from its authors, and Ollama downloads the model from ollama.com.
 - **OpenRGB**, if you agree to set it up: winget downloads it from its authors.
 - **The installer** contacts winget and alcpu.com if you agree to Core Temp. Core Temp may look for its own updates.
 
@@ -229,4 +239,4 @@ The Rust code in `src-tauri/src` reads the PC, and the React code in `src` draws
 
 This is a hobby project. It isn't connected to or endorsed by any company or project named here, and their names and logos belong to them. That includes Anthropic, OpenAI, Wireshark, Nmap, Microsoft, the makers of the hardware and the news sites. Prices and news come from others and can be wrong or late. **Nothing in the app is financial advice.**
 
-The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The list of confirmed leaks comes from [Have I Been Pwned](https://haveibeenpwned.com) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The shapes of the Claude and OpenAI logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. How lighting controllers and cooler screens want to be spoken to was learned from the [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), [liquidctl](https://github.com/liquidctl/liquidctl), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub), lian-li-linux and thermalright-lcd-control projects. Thank you. Core Temp belongs to its author and isn't part of this project.
+The licences of everything it is built from are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Names of planes, and which are military, come from the [Mictronics aircraft database](https://github.com/Mictronics/aircraft-database) (ODC-By 1.0), as packed by [tar1090-db](https://github.com/wiedehopf/tar1090-db). The list of confirmed leaks comes from [Have I Been Pwned](https://haveibeenpwned.com) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The shapes of the Claude and OpenAI logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons). Location data comes from [DB-IP](https://db-ip.com) and is downloaded only if you ask for it. How lighting controllers and cooler screens want to be spoken to was learned from the [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), [liquidctl](https://github.com/liquidctl/liquidctl), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub), lian-li-linux and thermalright-lcd-control projects. Thank you. Core Temp belongs to its author and isn't part of this project.

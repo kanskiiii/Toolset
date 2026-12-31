@@ -1,5 +1,5 @@
 import type { Design, Values } from "./screen-draw";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { fixed, locale, type Language } from "./lang";
@@ -66,7 +66,7 @@ export type LayerId = "aircraft" | "ships" | "quakes" | "events" | "weather" | "
 /** One thing on the OpenWorld map. Which of the optional facts exist depends on the layer. */
 export interface Item {
   id: string | number; name: string | null; lon: number; lat: number; t: number | null;
-  country?: string; height?: number | null; ground?: boolean; speed?: number | null; track?: number | null; climb?: number | null;
+  country?: string; height?: number | null; ground?: boolean; plane?: string | null; sign?: string | null; military?: boolean | null; speed?: number | null; track?: number | null; climb?: number | null;
   to?: string | null; type?: number | null;
   size?: number | null; depth?: number | null; tsunami?: boolean; kind?: string; kind_name?: string; unit?: string | null; source?: string | null;
   number?: string | null; temp?: number; wind?: number | null; sky?: number | null; day?: boolean;
@@ -174,8 +174,13 @@ export interface ScreenOutput { id: string; name: string; about: string; width: 
 export interface ScreenState { config: ScreenConfig; outputs: ScreenOutput[]; /** Connected, but only their maker's program can use them. */ closed: string[]; problem: string | null; address: string | null }
 /** `version` changes with the design, which is only sent when the page has an older one. */
 export interface ScreenView { version: number; design: string; own: Design | null; turn: number; width: number; height: number; format: "jpeg" | "rgb565" | "rows" | "bgr" | null; /** How many bytes a JPEG may have. */ most: number; values: Values }
+export type Brain = "local" | "claude" | "chatgpt";
+/** `cost` is in dollars, null when it was free. */
+export interface Answer { model: string; tokens: number; cost: number | null; cut: boolean }
+/** `models` are the ones on this PC, null while Ollama doesn't run. The other two say whether there is a key. */
+export interface Ready { installed: boolean; models: { name: string; size: number }[] | null; claude: boolean; chatgpt: boolean }
 export interface Settings {
-  language: Language; auto_scan: boolean; auto_news: boolean;
+  language: Language; auto_scan: boolean; auto_news: boolean; ask: { with: Brain; local: string; claude: string; chatgpt: string };
   theme: ThemeId; right_side: boolean; glows: Glows; lights: Lights; home: [number, number] | null; refresh_ms: number; retention_days: number; currency: "PLN" | "EUR" | "USD";
   start_core_temp: boolean; check_updates: boolean; coins: string[]; keep_lights: boolean; price_per_kwh: number | null; base_watts: number; psu_efficiency: number; plug_address: string;
   warn_cpu_pct: number; warn_ram_pct: number; warn_cpu_temp: number; warn_gpu_temp: number; warn_disk_pct: number; warn_total_watts: number; warn_sound: boolean;
@@ -189,7 +194,20 @@ export const lastDiagnosis = () => diagnosis;
 /** What one model used in one day. `cost` is in dollars, null without a public price. */
 export interface Used { day: string; tool: "claude-code" | "claude-chat" | "codex" | "chatgpt"; model: string; calls: number; input: number; write5: number; write1: number; read: number; output: number; cost: number | null }
 
+/** Gives what comes in while a command still runs. */
+const flow = <T,>(on: (v: T) => void) => { const c = new Channel<T>(); c.onmessage = on; return c; };
+
 export const api = {
+  assistant: () => invoke<Ready>("get_assistant"),
+  ask: (turns: { mine: boolean; text: string }[], on: (text: string) => void) => invoke<Answer>("ask", { turns, on: flow(on) }),
+  stopAnswer: () => invoke<void>("stop_answer"),
+  readings: () => invoke<string>("get_readings"),
+  setKey: (brain: Brain, key: string) => invoke<void>("set_key", { brain, key }),
+  openKeyPage: (brain: Brain) => invoke<void>("open_key_page", { brain }),
+  setupOllama: () => invoke<void>("setup_ollama"),
+  startOllama: () => invoke<void>("start_ollama"),
+  loadModel: (on: (done: number, total: number) => void) => invoke<void>("load_model", { on: flow<[number, number]>((v) => on(...v)) }),
+  stopModel: () => invoke<void>("stop_model"),
   diagnose: () => invoke<Diagnosis>("get_diagnosis").then((d) => (diagnosis = d)),
   playChime: () => invoke<void>("play_chime"),
   openTool: (name: string) => invoke<void>("open_tool", { name }),
@@ -211,6 +229,7 @@ export const api = {
   showSpace: (dir: number, file: number | null) => invoke<void>("show_space", { dir, file }),
   findBluetoothLights: () => invoke<Strip[]>("find_bluetooth_lights"),
   testLine: () => invoke<LineTest>("test_line"),
+  lightRivals: () => invoke<string[]>("light_rivals"),
   testLight: (id: string) => invoke<void>("test_light", { id }),
   findLights: () => invoke<void>("find_lights"),
   setupOpenRgb: () => invoke<void>("setup_openrgb"),

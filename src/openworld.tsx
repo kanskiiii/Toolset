@@ -6,7 +6,7 @@ import { feature } from "topojson-client";
 import { api, bytes, daysAgo, today, usePolled, when, type CountryFacts, type Item, type Layer, type LayerId, type Link, type Lookup } from "./api";
 import { Flag, topology, total, usePan, ZoomButtons, type P } from "./map";
 import type { PageProps } from "./pages";
-import { Fact, Pane, useIdle } from "./ui";
+import { Fact, Pane, Segments, useIdle } from "./ui";
 import { locale } from "./lang";
 
 // Longitude and latitude map straight to x and y here, as in the satellite pictures.
@@ -39,7 +39,10 @@ let kept: ReadonlySet<Id> = new Set();
 type Picked = { layer: LayerId; item: Item } | { country: string | null; name: string } | { lookup: Lookup };
 const clock = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 const number = (v: number, digits = 0) => v.toLocaleString(locale(), { maximumFractionDigits: digits });
-const label = (layer: LayerId, i: Item) => i.name ?? (layer === "aircraft" ? `Aircraft ${i.id}` : layer === "ships" ? `Ship ${i.id}` : "No name");
+const label = (layer: LayerId, i: Item) => layer === "aircraft" ? i.plane ?? (i.name ? `Flight ${i.name}` : "Unknown plane") : i.name ?? (layer === "ships" ? `Ship ${i.id}` : "No name");
+/** Which planes the map shows. Without the list of planes nobody knows which are military. */
+const PLANES = ["All planes", "Civilian", "Military"];
+let keptPlanes = 0;
 // The satellite passes during the day, so today's picture is still full of gaps.
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
@@ -58,7 +61,7 @@ function Legend({ on, loaded }: { on: ReadonlySet<Id>; loaded: Loaded }) {
   const kinds = [...new Map(loaded.events?.map((i) => [i.kind, i.kind_name])).entries()];
   const key = (name: string, color: string, shape = "dot") => <span key={name} className="flex items-center gap-1.5"><i className={`key ${shape}`} style={{ background: color }} aria-hidden />{name}</span>;
   const rows: [string, ReactNode][] = [];
-  if (loaded.aircraft) rows.push(["Aircraft", HEIGHTS.map((h) => key(h.name, h.pale ? `color-mix(in oklab, var(${h.tone}), var(--ink) ${h.pale}%)` : `var(${h.tone})`, "arrow"))]);
+  if (loaded.aircraft) rows.push(["Aircraft", [...HEIGHTS.map((h) => key(h.name, h.pale ? `color-mix(in oklab, var(${h.tone}), var(--ink) ${h.pale}%)` : `var(${h.tone})`, "arrow")), ...(loaded.aircraft.some((i) => i.military) ? [key("Military", "var(--bad)", "arrow")] : [])]]);
   if (loaded.ships) rows.push(["Ships", key("In and near the Baltic", `var(${TONE.ships})`, "arrow")]);
   if (loaded.weather) rows.push(["Temperature", [[0, "Freezing"], [12, "Up to 12°"], [22, "Up to 22°"], [30, "Up to 30°"], [31, "Hotter"]].map(([t, n]) => key(n as string, `var(${warmth(t as number)})`))]);
   if (on.has("rain")) rows.push(["Rain", <span key="rain" className="flex items-center gap-2">Light<i className="key rain" aria-hidden />Heavy</span>]);
@@ -135,7 +138,8 @@ function WorldCanvas({ night, on, loaded, rain, day, picked, pick, fail, childre
   const pan = usePan(W, H, 14, () => { setHover(null); repaint(); clearTimeout(settled.current); settled.current = window.setTimeout(() => latest.current.fetchView(), 350); });
   const { view } = pan;
   const item = picked && "item" in picked ? picked : null;
-  const planes = useMemo(() => HEIGHTS.map((_, n) => (loaded.aircraft ?? []).filter((i) => heightBand(i) === n)), [loaded.aircraft]);
+  const planes = useMemo(() => HEIGHTS.map((_, n) => (loaded.aircraft ?? []).filter((i) => !i.military && heightBand(i) === n)), [loaded.aircraft]);
+  const military = useMemo(() => loaded.aircraft?.filter((i) => i.military), [loaded.aircraft]);
   const spot = picked && "lookup" in picked && picked.lookup.place?.lat != null && picked.lookup.place.lon != null ? picked.lookup.place : null;
 
   /** What is on screen, in degrees. */
@@ -195,6 +199,8 @@ function WorldCanvas({ night, on, loaded, rain, day, picked, pick, fail, childre
       g.stroke(); g.fill();
     };
     HEIGHTS.forEach((h, n) => arrows(planes[n], mix(h.tone, h.pale), Math.min(9, 1.1 + k * 0.9)));
+    // Few among thousands, so they are bigger and on top.
+    arrows(military, tone("--bad"), Math.min(12, 4 + k * 0.9));
     arrows(loaded.ships, tone(TONE.ships), Math.min(9, 2.2 + k * 0.6));
     const dot = (i: Item, r: number, color: string) => { const p = to(i.lon, i.lat); if (!inside(p)) return; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fillStyle = tone(color); g.fill(); g.lineWidth = 1.6; g.strokeStyle = tone("--solid"); g.stroke(); };
     loaded.events?.forEach((i) => dot(i, 6, KINDS[i.kind ?? ""] ?? TONE.events));
@@ -336,7 +342,7 @@ const pickCountry = (pick: (p: Picked) => void) => { if (!pickers.has(pick)) pic
 const kmh = (ms: number | null | undefined) => (ms == null ? "Not known" : `${number(ms * 3.6)} km/h`);
 function brief(layer: LayerId, i: Item) {
   switch (layer) {
-    case "aircraft": return i.ground ? "On the ground" : `${i.height == null ? "Height not known" : `${number(i.height)} m`}, ${kmh(i.speed)}`;
+    case "aircraft": return `${i.military ? "Military. " : ""}${i.name && i.plane ? `Flight ${i.name}. ` : ""}${i.ground ? "On the ground" : `${i.height == null ? "Height not known" : `${number(i.height)} m`}, ${kmh(i.speed)}`}`;
     case "ships": return `${shipType(i.type)}, ${i.speed == null ? "speed not known" : `${number(i.speed, 1)} knots`}`;
     case "quakes": return `Magnitude ${number(i.size ?? 0, 1)}, ${when(i.t!)}`;
     case "events": return i.kind_name ?? "";
@@ -419,14 +425,14 @@ function Details({ picked, networks, close }: { picked: Picked; networks: boolea
     body = (
       <>
         <dl>
-          {layer === "aircraft" && <><Fact label="Registered in">{i.country}</Fact><Fact label="Height">{i.ground ? "On the ground" : i.height == null ? "Not known" : `${number(i.height)} m`}</Fact><Fact label="Speed">{kmh(i.speed)}</Fact><Fact label="Heading">{course}</Fact><Fact label="Climbing">{i.climb == null ? "Not known" : `${number(i.climb, 1)} m/s`}</Fact><Fact label="Radio code (ICAO)">{i.id}</Fact></>}
+          {layer === "aircraft" && <><Fact label="Flight">{i.name ?? "Not given"}</Fact>{i.military != null && <Fact label="Use">{i.military ? "Military" : "Civilian"}</Fact>}{i.sign && <Fact label="Painted on it">{i.sign}</Fact>}<Fact label="Registered in">{i.country}</Fact><Fact label="Height">{i.ground ? "On the ground" : i.height == null ? "Not known" : `${number(i.height)} m`}</Fact><Fact label="Speed">{kmh(i.speed)}</Fact><Fact label="Heading">{course}</Fact><Fact label="Climbing">{i.climb == null ? "Not known" : `${number(i.climb, 1)} m/s`}</Fact></>}
           {layer === "ships" && <><Fact label="Type">{shipType(i.type)}</Fact><Fact label="Going to">{i.to ?? "Not given"}</Fact><Fact label="Speed">{i.speed == null ? "Not known" : `${number(i.speed, 1)} knots`}</Fact><Fact label="Course">{course}</Fact><Fact label="Ship number (MMSI)">{i.id}</Fact></>}
           {layer === "quakes" && <><Fact label="Magnitude">{number(i.size ?? 0, 1)}</Fact><Fact label="Depth">{number(i.depth ?? 0)} km</Fact>{i.tsunami && <Fact label="Tsunami">See the official warnings</Fact>}</>}
           {layer === "events" && <><Fact label="Kind">{i.kind_name}</Fact>{i.size != null && <Fact label="Size">{number(i.size)} {i.unit}</Fact>}<Fact label="Reported by">{i.source}</Fact></>}
           {layer === "weather" && <><Fact label="Country">{i.country}</Fact><Fact label="Sky">{sky(i.sky)}</Fact><Fact label="Temperature">{number(i.temp!, 1)} °C</Fact><Fact label="Wind">{number(i.wind ?? 0)} km/h</Fact><Fact label="Now">{i.day ? "Day" : "Night"}</Fact></>}
           <Fact label={layer === "quakes" ? "Happened" : "Reported"}>{i.t ? when(i.t) : "Not known"}</Fact><Fact label="Position">{Math.abs(i.lat).toFixed(2)}° {i.lat < 0 ? "S" : "N"}, {Math.abs(i.lon).toFixed(2)}° {i.lon < 0 ? "W" : "E"}</Fact>
         </dl>
-        <p className="mt-3 text-[13px] text-ink-3">Source: {source.source}</p>
+        <p className="mt-3 text-[13px] text-ink-3">Source: {source.source}{layer === "aircraft" && i.plane && ". Name from the Mictronics aircraft database"}</p>
       </>
     );
   }
@@ -508,11 +514,14 @@ export function OpenWorldPage(_: PageProps) {
     events: useLayer("events", on.has("events"), 1_800_000), weather: useLayer("weather", on.has("weather"), 1_800_000),
   };
   const rain = usePolled<Layer<string[]> | null>(() => (on.has("rain") ? api.layer<string[]>("rain") : Promise.resolve(null)), `${on.has("rain")}`, 300_000);
+  const [show, setShow] = useState(keptPlanes);
+  const all = on.has("aircraft") ? layers.aircraft.data?.items : undefined, unknown = !!all?.length && all.every((i) => i.military == null);
+  const shown = useMemo(() => (show && !unknown ? all?.filter((i) => !!i.military === (show === 2)) : all), [all, show, unknown]);
   const parts = (["aircraft", "ships", "quakes", "events", "weather"] as const).map((id) => (on.has(id) ? layers[id].data?.items : undefined));
   const loaded = useMemo<Loaded>(() => ({
-    aircraft: parts[0], ships: parts[1], quakes: parts[2]?.toSorted((a, b) => (b.size ?? 0) - (a.size ?? 0)), events: parts[3]?.toSorted((a, b) => (b.t ?? 0) - (a.t ?? 0)),
+    aircraft: shown, ships: parts[1], quakes: parts[2]?.toSorted((a, b) => (b.size ?? 0) - (a.size ?? 0)), events: parts[3]?.toSorted((a, b) => (b.t ?? 0) - (a.t ?? 0)),
     weather: parts[4]?.toSorted((a, b) => (AREA.get(b.number ?? "") ?? 0) - (AREA.get(a.number ?? "") ?? 0)),
-  }), parts);
+  }), [shown, ...parts]);
   const day = yesterday();
 
   const toggle = (id: Id) => {
@@ -549,7 +558,7 @@ export function OpenWorldPage(_: PageProps) {
     const problem = s.error ?? s.data?.problem;
     if (problem) return { text: s.data?.at ? `Old, from ${clock(s.data.at)}. ${problem}` : problem, bad: true };
     if (!s.data) return { text: "Loading…", busy: true };
-    return { text: id === "rain" ? `Measured ${clock(s.data.at)}` : `${number(s.data.items.length)} shown, from ${clock(s.data.at)}` };
+    return { text: id === "rain" ? `Measured ${clock(s.data.at)}` : `${number(id === "aircraft" ? shown?.length ?? 0 : s.data.items.length)} shown, from ${clock(s.data.at)}` };
   };
 
   const capitals = loaded.weather?.toSorted((a, b) => b.temp! - a.temp!);
@@ -571,6 +580,13 @@ export function OpenWorldPage(_: PageProps) {
             );
           })}
         </div>
+        {all && (
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            {unknown ? <p role="status" className="text-[13px] text-ink-2">The list with the names of planes couldn't be loaded, so the military ones can't be told apart now.</p>
+              : <Segments label="Which planes" options={PLANES.map((label, ms) => ({ label, ms }))} value={show} onChange={(v) => { keptPlanes = v; setShow(v); setPicked((p) => (p && "layer" in p && p.layer === "aircraft" ? null : p)); }} />}
+            {show === 2 && !unknown && <p className="text-[13px] text-ink-2">Only those that send their position. Many military planes don't.</p>}
+          </div>
+        )}
         <div className="flex flex-wrap items-start justify-between gap-x-6">
           <Finder loaded={loaded} pick={setPicked} />
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -587,6 +603,7 @@ export function OpenWorldPage(_: PageProps) {
         <Legend on={on} loaded={loaded} />
         <p className="mt-3 max-w-[100ch] text-[13px] text-ink-2">{on.size ? "Layers that are on ask their source for new data while this page is open. The source sees your IP address and which part of the map you look at, never your connections." : "Every layer is off, so nothing is being contacted. Turn one on to load it."}{on.has("satellite") && " Near the pole where it is winter the sun doesn't rise, so that part comes from Blue Marble, an older NASA picture without clouds."}</p>
       </Pane>
+      {show === 2 && !unknown && loaded.aircraft && <Top title="Military planes now" items={loaded.aircraft} layer="aircraft" pick={fromList} side={(i) => (i.ground ? "0 km" : i.height == null ? "–" : `${number(i.height / 1000, 1)} km`)} text={(i) => i.country ?? ""} />}
       {(loaded.quakes || loaded.events || capitals) && (
         <div className="grid items-start gap-5 lg:grid-cols-2">
           {loaded.quakes && <Top title="Strongest earthquakes, last 24 hours" items={loaded.quakes} layer="quakes" pick={fromList} side={(i) => number(i.size ?? 0, 1)} text={(i) => clock(i.t!)} />}
@@ -597,7 +614,7 @@ export function OpenWorldPage(_: PageProps) {
       <Pane>
         <details className="more"><summary>Where the data comes from</summary>
         <table className="selectable mt-3 w-full"><tbody>{LAYERS.map((l) => <tr key={l.id} className="border-t border-edge first:border-0"><td className="py-1.5 pr-3 font-medium">{l.name}</td><td className="pr-3">{l.source}</td><td className="text-right text-ink-2">{l.every}</td></tr>)}</tbody></table>
-        <p className="mt-4 max-w-[100ch] text-[13px] text-ink-3">Aircraft and ships send out these positions themselves, and volunteers and authorities receive them. Some are missing, and military ones often are. Free for personal use. Weather data by Open-Meteo.com, ship data by Fintraffic / digitraffic.fi (CC BY 4.0), imagery by NASA EOSDIS GIBS. The night shade is worked out on this PC.</p>
+        <p className="mt-4 max-w-[100ch] text-[13px] text-ink-3">Aircraft and ships send out these positions themselves, and volunteers and authorities receive them. Some are missing, and military ones often are. Free for personal use. Weather data by Open-Meteo.com, ship data by Fintraffic / digitraffic.fi (CC BY 4.0), names of planes and which are military from the Mictronics aircraft database (ODC-By 1.0), imagery by NASA EOSDIS GIBS. The night shade is worked out on this PC.</p>
         </details>
       </Pane>
     </>

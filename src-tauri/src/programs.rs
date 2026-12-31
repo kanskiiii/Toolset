@@ -185,7 +185,7 @@ pub fn close(which: &[Which], force: bool) -> Closed {
 }
 
 /// Read again at the moment of closing: parent, name and start of everything that runs.
-fn names() -> Result<HashMap<u32, (Option<u32>, String, u64)>, String> {
+pub fn names() -> Result<HashMap<u32, (Option<u32>, String, u64)>, String> {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
     let mut s = System::new().map_err(|e| e.to_string())?;
     s.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());

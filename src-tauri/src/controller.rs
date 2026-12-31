@@ -19,6 +19,12 @@ impl Place {
 pub trait Controller: Send {
     fn places(&self) -> Vec<Place>;
     fn show(&mut self, place: usize, colors: &[Rgb]) -> Result<(), String>;
+    /// For the details a user can copy. A whole line, or nothing.
+    fn about(&self) -> String {
+        String::new()
+    }
+    /// Another program or Windows may have taken the lights since. Says again that the colours come from the app.
+    fn claim(&mut self) {}
     /// Called after all places have their colours, for controllers that take them in one go.
     fn finish(&mut self) -> Result<(), String> {
         Ok(())

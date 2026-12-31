@@ -211,8 +211,8 @@ pub fn get(url: &str) -> Result<(impl Read + use<>, u64), Problem> {
     open(url, 900)
 }
 
-/// Opens a download over HTTPS and gives its size when known. Says nothing about the user or this PC.
-pub fn open(url: &str, seconds: u64) -> Result<(impl Read + use<>, u64), Problem> {
+/// Talks to the internet, only over HTTPS.
+pub fn agent() -> &'static ureq::Agent {
     // One for all, so the many small map pictures share connections.
     static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
         // Windows' own certificate list: the library's bundled one is refused here.
@@ -230,7 +230,12 @@ pub fn open(url: &str, seconds: u64) -> Result<(impl Read + use<>, u64), Problem
                 .build(),
         )
     });
-    match AGENT.get(url).config().timeout_global(Some(Duration::from_secs(seconds))).build().call() {
+    &AGENT
+}
+
+/// Opens a download over HTTPS and gives its size when known. Says nothing about the user or this PC.
+pub fn open(url: &str, seconds: u64) -> Result<(impl Read + use<>, u64), Problem> {
+    match agent().get(url).config().timeout_global(Some(Duration::from_secs(seconds))).build().call() {
         Ok(res) => {
             let size = res.body().content_length().unwrap_or(0);
             Ok((res.into_body().into_with_config().limit(200 << 20).reader(), size))

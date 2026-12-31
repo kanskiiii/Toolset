@@ -251,6 +251,12 @@ impl New {
 }
 
 impl Controller for New {
+    fn claim(&mut self) {
+        // If it refuses, the colours that follow say so.
+        let _ = set_feature(&self.file, &new_setup(&self.outputs, self.together));
+        sleep(Duration::from_millis(20));
+    }
+
     fn places(&self) -> Vec<Place> {
         self.outputs.iter().map(|o| o.place.clone()).collect()
     }

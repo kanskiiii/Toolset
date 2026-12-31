@@ -11,7 +11,7 @@ use windows::Win32::Devices::DeviceAndDriverInstallation::{
 use windows::Win32::Devices::HumanInterfaceDevice::{
     GUID_DEVINTERFACE_HID, HIDP_CAPS, HidD_FreePreparsedData, HidD_GetFeature, HidD_GetPreparsedData, HidD_GetSerialNumberString, HidD_SetFeature, HidP_GetCaps, PHIDP_PREPARSED_DATA,
 };
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, ERROR_IO_PENDING, HANDLE};
 use windows::Win32::Storage::FileSystem::{ReadFile, WriteFile};
 use windows::Win32::System::IO::{CancelIoEx, DeviceIoControl, GetOverlappedResult, GetOverlappedResultEx, OVERLAPPED};
 use windows::Win32::System::Threading::CreateEventW;
@@ -359,18 +359,17 @@ pub fn exchange(file: &File, message: &[u8], answer: Option<&mut [u8]>) -> windo
             }
             done
         };
-        // Whether it is already done or still going, the wait tells.
+        // Whether it is already done or still going, the wait tells. A refusal comes at once.
+        let begun = |r: windows::core::Result<()>| r.or_else(|e| if e.code() == ERROR_IO_PENDING.to_hresult() { Ok(()) } else { Err(e) });
         let mut o = OVERLAPPED { hEvent: event, ..Default::default() };
         let mut done = Ok(());
         if send {
-            let _ = WriteFile(device, Some(&message), None, Some(&mut o));
-            done = wait(&mut o);
+            done = begun(WriteFile(device, Some(&message), None, Some(&mut o))).and_then(|_| wait(&mut o));
         }
         if let (Ok(()), Some(answer)) = (&done, answer) {
             o = OVERLAPPED { hEvent: event, ..Default::default() };
             let mut whole = vec![0; answer.len().max(back)];
-            let _ = ReadFile(device, Some(&mut whole), None, Some(&mut o));
-            done = wait(&mut o);
+            done = begun(ReadFile(device, Some(&mut whole), None, Some(&mut o))).and_then(|_| wait(&mut o));
             answer.copy_from_slice(&whole[..answer.len()]);
         }
         let _ = CloseHandle(event);

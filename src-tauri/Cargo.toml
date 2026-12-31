@@ -1,6 +1,6 @@
 [package]
 name = "kanski-toolset"
-version = "0.9.1"
+version = "0.10.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -47,6 +47,7 @@ windows = { version = "0.101", features = [
   "Win32_NetworkManagement_WindowsFirewall",
   "Win32_Networking_WinSock",
   "Win32_Security",
+  "Win32_Security_Credentials",
   "Win32_Security_Cryptography",
   "Win32_Security_Cryptography_Catalog",
   "Win32_Security_Cryptography_Sip",
